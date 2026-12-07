@@ -55,7 +55,7 @@ async function redraw(body, env) {
       if ((r.status === 503 || r.status === 500) && a < 2) { await new Promise(z => setTimeout(z, 1500 * (a + 1))); continue; }
       break;
     }
-    if (last[0] === 401 || last[0] === 429 || /API key/i.test(last[1])) break;
+    if (last[0] === 401 || (last[0] === 429 && !/limit: ?0/i.test(last[1])) || /API key/i.test(last[1])) break; // limit 0: thử mô hình kế
   }
   const [st, msg] = last;
   return json({ error: !st ? msg : st === 429 ? (/limit: ?0|free.?tier|billing/i.test(msg) ? 'Khóa trong Worker chưa bật thanh toán nên không vẽ ảnh được (vẽ ảnh không có lượt miễn phí).' : 'Gemini đang hết lượt vẽ tạm thời.') : 'Gemini lỗi ' + st + ' ' + msg.slice(0, 90) }, 502);

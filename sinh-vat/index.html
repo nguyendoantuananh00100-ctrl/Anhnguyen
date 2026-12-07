@@ -1240,7 +1240,7 @@ async function gemImage(c,b64){
       if(r.status===400&&cfg&&/image_?config|aspect/i.test(last[1])){cfg=false;continue}
       if((r.status===503||r.status===500)&&a<2){await wait(1200*(a+1));continue}
       break}
-    if(last[0]===401||/API key/i.test(last[1])||last[0]===429)break}
+    if(last[0]===401||/API key/i.test(last[1])||last[0]===429&&!/limit: ?0/i.test(last[1]))break} // limit 0 = mô hình này không có lượt miễn phí: thử mô hình kế
   if(!last[0]&&last[1])throw new Error(last[1]);
   throw new Error(rdErr(last[0],last[1]))}
 const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Không mở được ảnh'));i.src=src});
