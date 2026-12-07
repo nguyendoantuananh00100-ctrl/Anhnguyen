@@ -37,3 +37,14 @@ Worker là một máy chủ nhỏ miễn phí, giữ khóa giúp bạn. Người
 - Không có Gemini: sinh vật vẫn hiểu các lệnh đơn giản ("nhảy đi", "ngủ đi", "lại đây"…) nếu trình duyệt có nhận giọng nói (Chrome trên Android). Nút ⌨️ để gõ chữ thay cho nói.
 - Có Gemini: trên máy không có nhận giọng nói sẵn, game ghi âm ngắn (tối đa 15 giây) và gửi cho Gemini nghe. Mỗi câu nói dùng 1 lượt Gemini miễn phí.
 - Nếu dùng Worker: hãy cập nhật lại mã `worker.js` mới để Worker hiểu phần trò chuyện.
+
+## 🎨 Gemini vẽ lại tranh thành nhân vật kiểu 3D
+
+Trong màn hình sinh vật vừa ra đời, bấm **🎨 Gemini vẽ lại kiểu 3D**. Gemini biến bức vẽ thành nhân vật kiểu đồ chơi 3D, giữ nguyên thiết kế. Game tự xoá nền trắng, rồi dùng hình mới trong phòng, đấu trường và làm quái tiến tới trong **Đêm Thạch Ma**. Bấm **🖍️ Dùng tranh gốc** để đổi lại bất cứ lúc nào.
+
+Có hai cách:
+
+- **Miễn phí (nên dùng):** bấm *Lưu tranh* (trên Android sẽ hiện bảng chia sẻ, chọn thẳng app Gemini được), *Chép câu lệnh*, dán vào app Gemini và gửi. Tải ảnh Gemini vẽ về máy rồi bấm *Chọn ảnh Gemini đã vẽ*. Dấu sao Gemini ở góc ảnh được game tự bỏ.
+- **Tự động trong game (có tính phí):** cần khóa Gemini đã **bật thanh toán** (Cách 1) hoặc Worker (Cách 2). Vẽ ảnh qua API không có lượt miễn phí: khóa miễn phí sẽ báo "chưa bật thanh toán". Game tự chọn mô hình vẽ ảnh rẻ nhất (Nano Banana 2.1 hoặc Flash-Lite Image, khoảng 0,034 USD, gần 900 đồng mỗi lần vẽ, giá Google công bố tháng 10/2026). Muốn ép một mô hình thì điền ô "Mô hình vẽ ảnh" trong cài đặt (với Worker: biến `IMAGE_MODEL`).
+- Nếu dùng Worker: dán lại mã `worker.js` mới để Worker hiểu lệnh vẽ lại.
+- Đêm Thạch Ma: bật/tắt "Quái từ tranh vẽ của bạn" trong ⏸ Cài đặt. Chỉ áp dụng khi chơi một mình (bạn chơi cùng qua mạng không có tranh của bạn).
