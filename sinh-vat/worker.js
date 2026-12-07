@@ -1,5 +1,5 @@
 // Cloudflare Worker cho game "Tranh Sống": giữ khóa Gemini bí mật, nhận ảnh tranh vẽ (trả về nhân cách sinh vật) hoặc lời nói của người chơi (sinh vật trả lời).
-// Cài đặt: xem HUONG-DAN-AI.md. Cần biến bí mật GEMINI_KEY. Tùy chọn: MODEL (để trống thì tự chọn bản Flash mới nhất còn dùng được).
+// Cài đặt: xem HUONG-DAN-AI.md. Cần biến bí mật GEMINI_KEY. Tùy chọn: MODEL (để trống thì tự chọn bản Flash mới nhất còn dùng được), IMAGE_MODEL (mô hình vẽ ảnh cho nút 🎨; để trống thì tự chọn bản rẻ nhất).
 const PROMPT = `Đây là bức vẽ tay của một sinh vật do người chơi vẽ (đã tách khỏi nền giấy). Hãy tưởng tượng nó sống dậy trong căn phòng của người vẽ.
 Trả về DUY NHẤT một đối tượng JSON, tiếng Việt, đúng dạng:
 {"ten":"tên riêng dễ thương 1-3 từ","loai":"nó là con gì, ngắn gọn","diChuyen":"di|bay|boi|truon|nhay","kichCo":"nho|vua|to","huongMat":"trai|phai","tinhCach":["3 tính từ"],"chiSo":{"sucManh":1-10,"tocDo":1-10,"deThuong":1-10,"phepThuat":1-10},"loiThoai":["6 câu ngắn dưới 12 từ, ngôi thứ nhất (tớ), nó nói khi được chạm vào, hợp tính cách, vui vẻ, phù hợp trẻ em"],"gioiThieu":"1 câu giới thiệu"}
@@ -17,6 +17,49 @@ Luật: nói tiếng Việt, xưng "tớ", gọi người chơi là "cậu"; t�
 ${hist ? 'Vừa nói với nhau:\n' + hist + '\n' : ''}${isAudio ? 'Đoạn ghi âm đính kèm là lời cậu vừa nói với tớ.' : 'Cậu vừa nói: "' + cut(b.loi, 200) + '"'}
 Trả về DUY NHẤT JSON: {"nghe":"chép lại lời cậu vừa nói","traLoi":"câu trả lời của tớ","hanhDong":"${ACTK.join('|')}"}. hanhDong là việc tớ làm ngay theo lời cậu nhờ hoặc theo cảm xúc (khong nếu không cần).`;
 }
+// Vẽ lại tranh thành nhân vật kiểu 3D (nút 🎨 trong game). Lời dặn cố định, trình duyệt chỉ gửi ảnh và tên loài ngắn.
+const redrawPrompt = loai => `Turn this hand-drawn creature into a cute 3D game character, like a stylized Pixar/clay toy figure.${cut(loai, 40) ? ' The kid who drew it says it is: ' + cut(loai, 40) + '.' : ''} Keep the exact same design as the drawing: same body shape and proportions, same colors, same number of eyes, legs, arms, ears, horns, wings and tail, same face expression, and keep the hand-drawn outline strokes as colored lines on the figure. Do not add clothes, accessories or extra body parts. Show the full body in a 3/4 front view, facing the camera, centered and filling most of the frame. Plain pure white background, soft even studio lighting, no shadow on the floor, no text, no other objects.`;
+async function redraw(body, env) {
+  const { image } = body;
+  if (typeof image !== 'string' || image.length < 100 || image.length > 1_500_000) return json({ error: 'Ảnh không hợp lệ hoặc quá lớn' }, 400);
+  const KEY = env.GEMINI_KEY, BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+  let cands = env.IMAGE_MODEL ? [env.IMAGE_MODEL] : [];
+  if (!cands.length) {
+    try {
+      const j = await (await fetch(BASE + '?pageSize=200', { headers: { 'x-goog-api-key': KEY } })).json();
+      const ver = n => { const x = n.match(/(\d+(?:\.\d+)?)/); return x ? +x[1] : 0; };
+      const cost = n => /pro/.test(n) ? 3 : /nano-banana|lite/.test(n) ? 0 : 1; // bản rẻ trước, bản Pro đắt nhất để cuối
+      cands = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''))
+        .filter(n => /^gemini.*(image|nano-banana)/.test(n) && !/imagen|embed|tts|live|audio/.test(n))
+        .sort((a, b) => cost(a) - cost(b) || (/preview/.test(a) - /preview/.test(b)) || (ver(b) - ver(a))).slice(0, 3);
+    } catch { }
+  }
+  if (!cands.length) return json({ error: 'Khóa trong Worker không có mô hình Gemini vẽ ảnh nào.' }, 502);
+  const parts = [{ text: redrawPrompt(body.loai) }, { inline_data: { mime_type: 'image/jpeg', data: image } }];
+  let last = [0, ''];
+  for (const model of cands) {
+    let cfg = true;
+    for (let a = 0; a < 3; a++) {
+      const r = await fetch(`${BASE}/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
+        body: JSON.stringify({ contents: [{ parts }], generationConfig: cfg ? { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '1:1' } } : { responseModalities: ['TEXT', 'IMAGE'] } }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const p = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data);
+        if (p) { const d = p.inlineData || p.inline_data; return json({ image: d.data, mime: d.mimeType || d.mime_type || 'image/png' }); }
+        last = [0, 'Gemini không trả về ảnh (có thể bị bộ lọc an toàn chặn). Thử lại nhé.']; break;
+      }
+      last = [r.status, j.error?.message || ''];
+      if (r.status === 400 && cfg && /image_?config|aspect/i.test(last[1])) { cfg = false; continue; }
+      if ((r.status === 503 || r.status === 500) && a < 2) { await new Promise(z => setTimeout(z, 1500 * (a + 1))); continue; }
+      break;
+    }
+    if (last[0] === 401 || last[0] === 429 || /API key/i.test(last[1])) break;
+  }
+  const [st, msg] = last;
+  return json({ error: !st ? msg : st === 429 ? (/limit: ?0|free.?tier|billing/i.test(msg) ? 'Khóa trong Worker chưa bật thanh toán nên không vẽ ảnh được (vẽ ảnh không có lượt miễn phí).' : 'Gemini đang hết lượt vẽ tạm thời.') : 'Gemini lỗi ' + st + ' ' + msg.slice(0, 90) }, 502);
+}
 const AUDIO_MIME = ['audio/wav', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/aac', 'audio/flac'];
 
 const CORS = {
@@ -33,6 +76,7 @@ export default {
     if (!env.GEMINI_KEY) return json({ error: 'Worker chưa có biến bí mật GEMINI_KEY' }, 500);
     let body;
     try { body = await req.json(); } catch { return json({ error: 'Dữ liệu gửi lên không hợp lệ' }, 400); }
+    if (body && body.task === 'redraw') return redraw(body, env);
     const { image, mime } = body || {};
     let parts;
     if (body && body.task === 'chat') {

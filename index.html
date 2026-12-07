@@ -161,6 +161,7 @@ h1{font:400 clamp(44px,13vw,72px)/1 "Rubik Wet Paint",cursive;color:var(--goo);m
     <label>Độ nhạy ngắm <input type="range" id="sSens" min="50" max="200" step="10"><small id="sSensV"></small></label>
     <label class="chk"><input type="checkbox" id="sVib"> Rung khi bắn và bị cắn</label>
     <label class="chk"><input type="checkbox" id="sVoice"> Giọng đọc lời thoại</label>
+    <label class="chk"><input type="checkbox" id="sArt"> Quái từ tranh vẽ của bạn (Tranh Sống)</label>
     <small class="note" id="voiceNote"></small>
     <div class="seg" role="group" aria-label="Độ khó"><span>Độ khó</span><button data-d="easy">Dễ</button><button data-d="normal">Thường</button><button data-d="hard">Khó</button></div>
     <p class="note" id="diffNote"></p>
@@ -279,7 +280,7 @@ const DIFF={easy:{spd:.8,dmg:.6,cnt:.8,ammo:1.3,name:'Dễ: quái chậm, cắn 
 const DF=()=>DIFF[(G&&G.diff)||SET.diff]||DIFF.normal;
 function saveSet(){try{localStorage.setItem('thachma-set',JSON.stringify(SET))}catch(e){}applySet()}
 function applySet(){if(MUS.g)MUS.g.gain.setTargetAtTime(MUS.on?SET.mv/100:0,AC.currentTime,.1);if(sfxBus)sfxBus.gain.setTargetAtTime(SET.sv/100,AC.currentTime,.05);
-  $('sMv').value=SET.mv;$('sSv').value=SET.sv;$('sSens').value=SET.sens;$('sSensV').textContent='×'+(SET.sens/100).toFixed(1);$('sVib').checked=SET.vib;$('sVoice').checked=SET.voice!==false;$('voiceNote').textContent=VO.note()+' · Đèn flash: '+(!S.cam?'chưa mở camera':TORCH.ok?'có':'trình duyệt không cho bật')+(TORCH.label?' ('+TORCH.label+')':'');
+  $('sMv').value=SET.mv;$('sSv').value=SET.sv;$('sSens').value=SET.sens;$('sSensV').textContent='×'+(SET.sens/100).toFixed(1);$('sVib').checked=SET.vib;$('sVoice').checked=SET.voice!==false;$('sArt').checked=SET.art!==false;$('voiceNote').textContent=VO.note()+' · Đèn flash: '+(!S.cam?'chưa mở camera':TORCH.ok?'có':'trình duyệt không cho bật')+(TORCH.label?' ('+TORCH.label+')':'');
   document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.d===SET.diff));$('diffNote').textContent=DIFF[SET.diff].name}
 let sfxBus=null;
 
@@ -424,6 +425,24 @@ const TYPES={
     weak:(m,p,k)=>m.vi===-2?null:m.vi===-1?{x:p.x,y:p.y-2.3*k,r:.95*k}:{x:p.x+[-1.5,0,1.5][m.vi||0]*k,y:p.y-4.75*k,r:.45*k}}
 };
 const isB=m=>!!(m&&m.T&&m.T.boss);
+/* ---------- quái từ tranh vẽ: đọc bộ sưu tập Tranh Sống (cùng trang web nên dùng chung bộ nhớ máy) ---------- */
+const ART=[];
+function loadArt(){for(const k of ART)delete TYPES[k];ART.length=0;if(SET.art===false)return;
+  let cre=[],cur='';try{cre=JSON.parse(localStorage.getItem('tranhsong-cre')||'[]');cur=localStorage.getItem('tranhsong-curp')||''}catch(e){}
+  // ưu tiên con đã được Gemini vẽ lại kiểu 3D, rồi tới con mới vẽ nhất
+  const L=cre.filter(c=>c&&c.img&&(!cur||!c.owner||c.owner===cur)).sort((a,b)=>((b.art==='3d')-(a.art==='3d'))||((b.created||0)-(a.created||0))).slice(0,6);
+  L.forEach((c,i)=>{const k='art'+i,st=c.stats||{},h={n:1.1,v:1.45,t:1.85}[c.size]||1.45;
+    const T={name:c.name||'Tranh vẽ',hp:clamp(Math.round(1+(st.sucManh||3)/3.5),1,4),spd:clamp(.8+(st.tocDo||3)*.16,.9,2.3),h,w:h,pts:20,bite:20,goo:'#9cff3c',art:1,face:c.face||1};
+    T.draw=(cx,t,ph,hit)=>drawArt(cx,t,ph,hit,T);
+    const im=new Image();im.onload=()=>{T.im=im;T.w=Math.min(2.6,h*im.width/im.height);
+      const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);T.white=cv;
+      try{const s=document.createElement('canvas');s.width=s.height=12;const y=s.getContext('2d');y.drawImage(im,0,0,12,12);const d=y.getImageData(0,0,12,12).data;let r=0,g=0,b=0,n=0;
+        for(let j=0;j<d.length;j+=4)if(d[j+3]>200){r+=d[j];g+=d[j+1];b+=d[j+2];n++}if(n)T.goo='rgb('+(r/n|0)+','+(g/n|0)+','+(b/n|0)+')'}catch(e){}};
+    im.src=c.img;TYPES[k]=T;ART.push(k)})}
+function drawArt(c,t,ph,hit,T){if(!T.im){drawJelly(c,t,ph,hit);return}
+  const b=Math.abs(Math.sin(t*5+ph))*.1,sq=Math.sin(t*10+ph)*.025,w=T.w,h=T.h;
+  c.save();c.translate(0,-b);c.rotate(Math.sin(t*5+ph)*.05);c.scale((1+sq)*(T.face<0?-1:1),1-sq);
+  c.drawImage(T.im,-w/2,-h,w,h);if(hit&&T.white){c.globalAlpha=.75;c.drawImage(T.white,-w/2,-h,w,h)}c.restore()}
 function drawJelly(c,t,ph,hit){
   const k=Math.sin(t*6+ph)*.06,sq=1+k;
   c.save();c.scale(1/sq,sq);
@@ -619,7 +638,7 @@ function onGuestData(d){
   if(!G||S.mode!=='play'){if(d.t==='end'&&G)end(d.win,d);return}
   if(d.t==='s'){
     G.hp=d.hp;G.score=d.sc;G.wave=d.w;const old=new Map(G.mons.map(m=>[m.id,m]));
-    G.mons=d.m.map(([id,type,a,dd,hp,spd,ph,sc,gold,mx])=>{const o=old.get(id)||{hit:0,groan:rnd(.5,3),box:null};return Object.assign(o,{id,type,T:TYPES[type],a,d:dd,hp,spd,ph,sc,gold:!!gold,mx,open:!!TYPES[type].boss&&!!d.bo,vi:d.bv})});G.restore=d.rs||0;
+    G.mons=d.m.map(([id,type,a,dd,hp,spd,ph,sc,gold,mx])=>{const o=old.get(id)||{hit:0,groan:rnd(.5,3),box:null};return Object.assign(o,{id,type,T:TYPES[type]||TYPES.jelly,a,d:dd,hp,spd,ph,sc,gold:!!gold,mx,open:!!TYPES[type].boss&&!!d.bo,vi:d.bv})});G.restore=d.rs||0;
     if(d.ai)setAims(d.ai);G.endless=!!d.en;G.shots=(d.pj||[]).map(([id,a,dd,d0])=>({id,a,d:dd,d0}));hud();
   }else if(d.t==='wave'){G.wave=d.n;G.mod=d.mod;waveBanner(d.n);hud()}
   else if(d.t==='kill'){const m=G.mons.find(x=>x.id===d.id);if(m){const p=proj(m.a,m.d,m.T.h*.6);if(p)goo(p.x,p.y,m.type,22);if(isB(m))bossDown(m);G.mons.splice(G.mons.indexOf(m),1)}}
@@ -693,7 +712,7 @@ let G;
 function reset(){
   G={hp:100,score:0,wave:0,guns:{pistol:{mag:8}},gun:'pistol',up:{},items:{},combo:0,cd:0,freeze:0,firing:false,res:32,reload:0,mons:[],queue:[],spawnT:0,breakT:0,shake:0,hurt:0,hurtDir:0,flash:0,recoil:0,parts:[],pops:[],heartT:0,t:0,kills:0};
   G.players=NET.role==='host'?NET.conns.length+1:NET.count;G.diff=SET.diff;G.res=Math.round(32*DIFF[SET.diff].ammo);G.runId=Date.now()+'-'+Math.random().toString(36).slice(2,6);G.shots=[];G.endless=false;G.mod=null;G.calm=0;MUS.won=false;G.memNew=0;G.outro=null;G.core=null;G.night=S.night||1;G.choosing=false;G.restore=0;G.ending=null;G.lf={};$('choice').hidden=true;G.aims={};G.fireN=0;G.lamp=false;G.lampE=100;G.lampUsed=0;G.quest=null;$('quest').hidden=true;torch(false);talkClear();
-  if(NET.role!=='guest')startWave(1);hud();
+  loadArt();if(NET.role!=='guest')startWave(1);hud();
 }
 const MODS=[
   {id:'fog',name:'Sương mù',desc:'Quái ẩn trong sương, khó thấy từ xa'},
@@ -707,7 +726,8 @@ const mod=()=>G&&G.mod;
 const waveBoss=n=>{const N=(G&&G.night)||1;if(n>WAVES)return n%5===0?(N===2?(n%10===0?'boss':'lantern'):N===3?['boss','lantern'][(n/5)%2]:'boss'):null;
   if(N===3)return n===3?'boss':n===5?'furnace':null;return n===5?(N===2?'lantern':'boss'):null};
 const isBoss=n=>!!waveBoss(n);
-function pickType(n){const N=G.night||1,r=Math.random();
+function pickType(n){if(ART.length&&NET.role==='solo'&&Math.random()<.35)return ART[Math.floor(Math.random()*ART.length)];return pickType0(n)}
+function pickType0(n){const N=G.night||1,r=Math.random();
   if(N===2)return r<.25?'mask':r<.5&&n>=2?'bun':r<.68?'sock':'jelly';
   if(N===3)return r<.2?'drip':r<.35?'mask':r<.5?'bun':r<.68?'sock':'jelly';
   return n>=2&&r<Math.min(.5,.12+n*.07)?'sock':'jelly'}
@@ -1323,6 +1343,7 @@ $('resumeBtn').addEventListener('click',closeSet);
 $('quitBtn').addEventListener('click',()=>{closeSet();talkClear();if(G){G.lamp=false;torch(false);G.quest=null}$('quest').hidden=true;if(G){G.firing=false}$('reward').hidden=true;rwT=0;netReset();S.mode='start';showScreen('start');$('bossbar').hidden=true});
 [['sMv','mv'],['sSv','sv'],['sSens','sens']].forEach(([id,k])=>$(id).addEventListener('input',e=>{SET[k]=+e.target.value;saveSet()}));
 $('sVib').addEventListener('change',e=>{SET.vib=e.target.checked;saveSet();vib(40)});
+$('sArt').addEventListener('change',e=>{SET.art=e.target.checked;saveSet();loadArt()});
 $('sVoice').addEventListener('change',e=>{SET.voice=e.target.checked;saveSet();if(SET.voice)VO.say('ut','Bà Út đây. Nghe rõ không con?');else VO.stop()});
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{SET.diff=b.dataset.d;saveSet()}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.mode==='play'&&NET.role==='solo')openSet()});
