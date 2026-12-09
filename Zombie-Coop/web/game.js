@@ -139,6 +139,7 @@ export class Game {
     this.spawnTimer = 1.0;
     this.spawned = 0;
     this.effects = [];                               // {x, y, t, color, text}
+    this.sounds = [];                                // su kien am thanh cho app.js phat: miss | hit | head | kill | dino | hurt
     this.over = false;
     this.contestFirst = 0;                           // nguoi duoc uu tien o lan tranh muc tieu tiep theo
     this.stats = [0, 1].map(() => ({ score: 0, kills: 0, shots: 0, hits: 0 }));
@@ -177,8 +178,8 @@ export class Game {
     const st = this.stats[shot.player];
     st.shots += 1;
     const color = PLAYER_COLORS[shot.player];
-    if (!zb) { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trượt' }); return; }
-    if (zb.state !== 'alive') { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trễ' }); return; }
+    if (!zb) { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trượt' }); this.sounds.push('miss'); return; }
+    if (zb.state !== 'alive') { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trễ' }); this.sounds.push('miss'); return; }
     const dealt = Math.min(zb.hp, part === 'head' ? 2 : 1);
     zb.hp -= dealt;
     const pts = C.POINTS_PER_DAMAGE * dealt;
@@ -198,6 +199,7 @@ export class Game {
       this.level = 1 + Math.floor(this.teamKills / C.KILLS_PER_LEVEL);
       label += ' HẠ';
     }
+    this.sounds.push(zb.hp <= 0 ? (zb.isDino ? 'dino' : 'kill') : (part === 'head' ? 'head' : 'hit'));
     this.effects.push({ x: shot.x, y: shot.y, t: now, color, text: label });
   }
 
@@ -225,6 +227,7 @@ export class Game {
         zb.state = 'gone';
         const loss = zb.isDino ? 3 : 1;
         this.lives -= loss;
+        this.sounds.push('hurt');
         this.effects.push({ x: zb.geom()[0], y: BOTTOM - 20, t: now, color: '#f55', text: `-${loss} máu` });
         if (zb.isDino) this.spawnTimer = C.DINO_RESPAWN_S;
       }

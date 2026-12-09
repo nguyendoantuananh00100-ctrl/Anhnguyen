@@ -264,6 +264,10 @@ const headCenter = zb => { const g = zb.geom(); return [g[0], g[5]]; };
   assert.equal(g.zombies.filter(z => z.state === 'alive').length, 0);     // dang nghi
   for (let i = 0; i < 60; i++) { now += 1 / 30; g.update(1 / 30, now); }
   assert.equal(g.zombies.filter(z => z.state === 'alive' && z.isDino).length, 1);
+  assert.ok(g.sounds.includes('hit') && g.sounds.includes('dino'));
+  g.sounds.length = 0;
+  g.applyShots([shot(0, 5, 5)], now);
+  assert.deepEqual(g.sounds, ['miss']);
   pass('9. khung long: 1 con, ' + C.DINO_HP + ' mau, ha xong nghi roi sinh con moi');
 }
 
