@@ -61,6 +61,7 @@
   <button id="bMode">Khủng long</button>
   <button id="bReset">Chơi lại</button>
   <button id="bTest">Test lệch tâm</button>
+  <button id="bSound">Tắt tiếng</button>
   <button id="bCam">Hiện camera</button>
   <button id="bDebug">Debug</button>
 </div>
@@ -212,6 +213,7 @@ class Game {
     this.spawnTimer = 1.0;
     this.spawned = 0;
     this.effects = [];                               // {x, y, t, color, text}
+    this.sounds = [];                                // su kien am thanh cho app.js phat: miss | hit | head | kill | dino | hurt
     this.over = false;
     this.contestFirst = 0;                           // nguoi duoc uu tien o lan tranh muc tieu tiep theo
     this.stats = [0, 1].map(() => ({ score: 0, kills: 0, shots: 0, hits: 0 }));
@@ -250,8 +252,8 @@ class Game {
     const st = this.stats[shot.player];
     st.shots += 1;
     const color = PLAYER_COLORS[shot.player];
-    if (!zb) { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trượt' }); return; }
-    if (zb.state !== 'alive') { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trễ' }); return; }
+    if (!zb) { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trượt' }); this.sounds.push('miss'); return; }
+    if (zb.state !== 'alive') { this.effects.push({ x: shot.x, y: shot.y, t: now, color: '#aaa', text: 'trễ' }); this.sounds.push('miss'); return; }
     const dealt = Math.min(zb.hp, part === 'head' ? 2 : 1);
     zb.hp -= dealt;
     const pts = C.POINTS_PER_DAMAGE * dealt;
@@ -271,6 +273,7 @@ class Game {
       this.level = 1 + Math.floor(this.teamKills / C.KILLS_PER_LEVEL);
       label += ' HẠ';
     }
+    this.sounds.push(zb.hp <= 0 ? (zb.isDino ? 'dino' : 'kill') : (part === 'head' ? 'head' : 'hit'));
     this.effects.push({ x: shot.x, y: shot.y, t: now, color, text: label });
   }
 
@@ -298,6 +301,7 @@ class Game {
         zb.state = 'gone';
         const loss = zb.isDino ? 3 : 1;
         this.lives -= loss;
+        this.sounds.push('hurt');
         this.effects.push({ x: zb.geom()[0], y: BOTTOM - 20, t: now, color: '#f55', text: `-${loss} máu` });
         if (zb.isDino) this.spawnTimer = C.DINO_RESPAWN_S;
       }
@@ -566,6 +570,76 @@ const ui = { test: false, debug: false, fps: 0, cam: false };   // cam: hien hin
 let landmarker = null, dets = [], plan = [['lost', null], ['lost', null]];
 let lastVT = -1, prev = performance.now() / 1000;
 
+// ============================== AM THANH (tao bang Web Audio, khong can file) ==============================
+const sfx = {
+  ac: null, muted: false, noise: null,
+  init() {
+    if (!this.ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ac = new AC();
+      const n = this.ac.sampleRate;                     // 1 giay tieng on trang dung chung
+      this.noise = this.ac.createBuffer(1, n, n);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (this.ac.state === 'suspended') this.ac.resume();
+  },
+  _out(vol, t, dur) {
+    const g = this.ac.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.connect(this.ac.destination);
+    return g;
+  },
+  _noise(t, dur, vol, type, f0, f1) {
+    const src = this.ac.createBufferSource(); src.buffer = this.noise;
+    const f = this.ac.createBiquadFilter(); f.type = type;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    src.connect(f).connect(this._out(vol, t, dur));
+    src.start(t); src.stop(t + dur);
+  },
+  _tone(t, dur, vol, type, f0, f1) {
+    const o = this.ac.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(this._out(vol, t, dur));
+    o.start(t); o.stop(t + dur);
+  },
+  play(kind, player = 0) {
+    if (this.muted || !this.ac || this.ac.state !== 'running') return;
+    const t = this.ac.currentTime + 0.005;
+    switch (kind) {
+      case 'shot':                                      // tieng sung: no + trau thap; P2 hoi khac de phan biet
+        this._noise(t, 0.18, 0.9, 'lowpass', player ? 3000 : 2400, 300);
+        this._tone(t, 0.12, 0.6, 'sine', player ? 180 : 150, 45);
+        break;
+      case 'miss':                                      // dan veo qua: tieng rit ngan di len
+        this._noise(t + 0.06, 0.16, 0.25, 'bandpass', 2500, 6000);
+        break;
+      case 'hit':                                       // trung than: tieng "phap" tram
+        this._noise(t + 0.03, 0.09, 0.6, 'lowpass', 900, 200);
+        this._tone(t + 0.03, 0.08, 0.35, 'square', 220, 110);
+        break;
+      case 'head':                                      // trung dau: them tieng "ting" kim loai
+        this._noise(t + 0.03, 0.08, 0.5, 'lowpass', 1200, 300);
+        this._tone(t + 0.03, 0.18, 0.25, 'triangle', 1400, 1000);
+        break;
+      case 'kill':                                      // ha guc: hit + tieng ren tut xuong
+        this._noise(t + 0.03, 0.09, 0.6, 'lowpass', 900, 200);
+        this._tone(t + 0.08, 0.35, 0.35, 'sawtooth', 260, 60);
+        break;
+      case 'dino':                                      // ha khung long: tieng gam dai
+        this._tone(t + 0.05, 0.9, 0.45, 'sawtooth', 200, 40);
+        this._noise(t + 0.05, 0.9, 0.4, 'lowpass', 700, 80);
+        break;
+      case 'hurt':                                      // mat mau: 2 tieng bip tram
+        this._tone(t, 0.15, 0.4, 'square', 160, 120);
+        this._tone(t + 0.18, 0.2, 0.4, 'square', 120, 80);
+        break;
+    }
+  },
+};
+
 // ============================== KHOI DONG ==============================
 const setMsg = (t, err) => { const m = $('msg'); m.textContent = t; m.className = err ? 'err' : ''; };
 
@@ -600,6 +674,7 @@ async function loadLandmarker() {
 }
 
 async function start() {
+  sfx.init();                                           // phai tao trong luc bam nut thi dien thoai moi cho phat tieng
   $('go').disabled = true; $('goDino').disabled = true;
   try { await document.documentElement.requestFullscreen?.(); } catch (e) { /* khong bat buoc */ }
   try { await screen.orientation?.lock?.('landscape'); } catch (e) { /* khong bat buoc */ }
@@ -646,11 +721,14 @@ function loop() {
     }
     if (shots.length) {
       try { navigator.vibrate?.(20); } catch (e) { /* khong bat buoc */ }
+      shots.forEach(s => sfx.play('shot', s.player));
       if (ui.test) shots.forEach(s => tester.add(s));
       else game.applyShots(shots, now);                 // 1) xu ly ban truoc
     }
   }
   if (!ui.test) game.update(dt, now);                   // 2) roi moi cap nhat / cham day
+  for (const k of new Set(game.sounds)) sfx.play(k);  // moi loai tieng 1 lan / khung
+  game.sounds.length = 0;
   render(now);
 }
 
@@ -831,6 +909,7 @@ const modeLabel = () => { $('bMode').textContent = game.mode === 'dino' ? 'Chơi
 const doMode = () => { game.setMode(game.mode === 'dino' ? 'zombie' : 'dino'); modeLabel(); };
 const doTest = () => { ui.test = !ui.test; tester.rows = [[], []]; };
 const doDebug = () => { ui.debug = !ui.debug; };
+const doSound = () => { sfx.init(); sfx.muted = !sfx.muted; $('bSound').textContent = sfx.muted ? 'Bật tiếng' : 'Tắt tiếng'; };
 const doCam = () => { ui.cam = !ui.cam; $('bCam').textContent = ui.cam ? 'Ẩn camera' : 'Hiện camera'; };
 $('go').addEventListener('click', () => { game.setMode('zombie'); modeLabel(); start(); });
 $('goDino').addEventListener('click', () => { game.setMode('dino'); modeLabel(); start(); });
@@ -839,16 +918,18 @@ $('bReset').addEventListener('click', doReset);
 $('bTest').addEventListener('click', doTest);
 $('bDebug').addEventListener('click', doDebug);
 $('bCam').addEventListener('click', doCam);
+$('bSound').addEventListener('click', doSound);
 addEventListener('keydown', e => {
-  if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug(); else if (e.key === 'c') doCam();
+  if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug(); else if (e.key === 'c') doCam(); else if (e.key === 'm') doSound();
 });
-window.__zc = { game, players, ui };                     // de kiem thu / debug tren console
+window.__zc = { game, players, ui, sfx };                     // de kiem thu / debug tren console
 
 // Man hinh "Xoay ngang": nut "Choi luon" thu ep ngang (toan man hinh), neu khong duoc thi cho choi man doc.
 document.getElementById('bRotate')?.addEventListener('click', async () => {
   try { await document.documentElement.requestFullscreen?.(); } catch (e) { /* khong bat buoc */ }
   try { await screen.orientation?.lock?.('landscape'); } catch (e) { /* khong bat buoc */ }
   document.body.classList.add('cho-doc');
+  sfx.init();
 });
 
 </script>
