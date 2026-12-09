@@ -18,7 +18,7 @@ const HAND_CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],
 const game = new Game();
 const players = [new Player(0), new Player(1)];
 const tester = new DriftTester();
-const ui = { test: false, debug: false, fps: 0 };
+const ui = { test: false, debug: false, fps: 0, cam: false };   // cam: hien hinh camera lam nen (mac dinh tat cho do roi)
 let landmarker = null, dets = [], plan = [['lost', null], ['lost', null]];
 let lastVT = -1, prev = performance.now() / 1000;
 
@@ -197,10 +197,19 @@ function drawCrosshair(p, now) {
 }
 
 function render(now) {
-  ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
-  if (video.readyState >= 2) ctx.drawImage(video, 0, 0, W, H); else { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, W, H); }
-  ctx.restore();
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+  if (ui.cam && video.readyState >= 2) {
+    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, W, H);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+  } else {                                              // nen toi don gian: troi dem + mat dat
+    const sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
+    sky.addColorStop(0, '#0b0f1e'); sky.addColorStop(1, '#1d2338');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, HORIZON);
+    const gr = ctx.createLinearGradient(0, HORIZON, 0, H);
+    gr.addColorStop(0, '#1c2418'); gr.addColorStop(1, '#2e3a26');
+    ctx.fillStyle = gr; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  }
 
   ctx.strokeStyle = '#505050'; ctx.lineWidth = 1;       // duong chan troi + vung dem giua
   ctx.beginPath(); ctx.moveTo(0, HORIZON); ctx.lineTo(W, HORIZON); ctx.stroke();
@@ -278,14 +287,16 @@ const modeLabel = () => { $('bMode').textContent = game.mode === 'dino' ? 'Chơi
 const doMode = () => { game.setMode(game.mode === 'dino' ? 'zombie' : 'dino'); modeLabel(); };
 const doTest = () => { ui.test = !ui.test; tester.rows = [[], []]; };
 const doDebug = () => { ui.debug = !ui.debug; };
+const doCam = () => { ui.cam = !ui.cam; $('bCam').textContent = ui.cam ? 'Ẩn camera' : 'Hiện camera'; };
 $('go').addEventListener('click', () => { game.setMode('zombie'); modeLabel(); start(); });
 $('goDino').addEventListener('click', () => { game.setMode('dino'); modeLabel(); start(); });
 $('bMode').addEventListener('click', doMode);
 $('bReset').addEventListener('click', doReset);
 $('bTest').addEventListener('click', doTest);
 $('bDebug').addEventListener('click', doDebug);
+$('bCam').addEventListener('click', doCam);
 addEventListener('keydown', e => {
-  if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug();
+  if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug(); else if (e.key === 'c') doCam();
 });
 window.__zc = { game, players, ui };                     // de kiem thu / debug tren console
 
