@@ -29,7 +29,11 @@
     background: rgba(0,0,0,.55); color: #ddd; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
     background: #000; font-size: 22px; text-align: center; padding: 24px; z-index: 9; }
-  @media (orientation: portrait) { #rotate { display: flex; } }
+  #rotate { flex-direction: column; gap: 18px; }
+  #rotate small { font-size: 15px; color: #aaa; max-width: 420px; line-height: 1.4; }
+  #rotate button { font-size: 18px; padding: 12px 22px; border: 0; border-radius: 10px;
+    background: #2a7; color: #fff; }
+  @media (orientation: portrait) { body:not(.cho-doc) #rotate { display: flex; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -56,7 +60,11 @@
   <button id="bTest">Test lệch tâm</button>
   <button id="bDebug">Debug</button>
 </div>
-<div id="rotate">Xoay ngang điện thoại để chơi</div>
+<div id="rotate">
+  <div>Xoay ngang điện thoại để chơi</div>
+  <small>Xoay mà màn hình không đổi? Kéo thanh thông báo xuống và bật Tự động xoay. Hoặc bấm nút dưới đây.</small>
+  <button id="bRotate">Chơi luôn</button>
+</div>
 
 <script type="module">
 // game.js - logic thuan (khong DOM, khong camera) cua Zombie Co-op.
@@ -732,6 +740,13 @@ addEventListener('keydown', e => {
   if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug();
 });
 window.__zc = { game, players, ui };                     // de kiem thu / debug tren console
+
+// Man hinh "Xoay ngang": nut "Choi luon" thu ep ngang (toan man hinh), neu khong duoc thi cho choi man doc.
+document.getElementById('bRotate')?.addEventListener('click', async () => {
+  try { await document.documentElement.requestFullscreen?.(); } catch (e) { /* khong bat buoc */ }
+  try { await screen.orientation?.lock?.('landscape'); } catch (e) { /* khong bat buoc */ }
+  document.body.classList.add('cho-doc');
+});
 
 </script>
 </body>

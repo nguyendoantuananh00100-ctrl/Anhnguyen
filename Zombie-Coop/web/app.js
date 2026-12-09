@@ -238,3 +238,10 @@ addEventListener('keydown', e => {
   if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug();
 });
 window.__zc = { game, players, ui };                     // de kiem thu / debug tren console
+
+// Man hinh "Xoay ngang": nut "Choi luon" thu ep ngang (toan man hinh), neu khong duoc thi cho choi man doc.
+document.getElementById('bRotate')?.addEventListener('click', async () => {
+  try { await document.documentElement.requestFullscreen?.(); } catch (e) { /* khong bat buoc */ }
+  try { await screen.orientation?.lock?.('landscape'); } catch (e) { /* khong bat buoc */ }
+  document.body.classList.add('cho-doc');
+});
