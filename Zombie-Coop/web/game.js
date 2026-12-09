@@ -13,6 +13,12 @@ export const C = {
   R_NEAR: 48,
   HIT_SLACK: 6,             // dung sai px khi tinh trung
 
+  // --- Che do Khung long: 1 con to, nhieu mau, di cham (de tap ban) ---
+  DINO_HP: 30,
+  DINO_CROSS_S: 45,         // so giay di tu xa toi sat
+  DINO_SIZE: 2.2,           // to gap chung nay lan zombie
+  DINO_RESPAWN_S: 2.5,
+
   // --- Ngam ---
   SMOOTH: 0.55,
   AIM_TIP_W: 0.7,           // trong so dau ngon tro (8); phan con lai la khop giua (6)
@@ -83,13 +89,14 @@ export class Zombie {
 
   /** [x, y_chan, nua_rong_than, cao_than, ban_kinh_dau, y_tam_dau] */
   geom() {
+    const size = this.size || 1;
     const s = 1 / this.z;
     const k = s / S_NEAR;                            // 0.12 (xa) .. 1 (sat)
     const t = (s - S_FAR) / (S_NEAR - S_FAR);
     const y = HORIZON + (BOTTOM - HORIZON) * t;
     const x = C.W / 2 + (this.xw + 0.06 * Math.sin(this.age * 1.7 + this.phase)) * C.W * 0.55 * k;
-    const r = C.R_NEAR * k;
-    const hr = Math.max(r, 8), hw = Math.max(0.9 * r, 9), bh = Math.max(2 * r, 20);
+    const r = C.R_NEAR * k * size;
+    const hr = Math.max(r, 8 * size), hw = Math.max(0.9 * r, 9 * size), bh = Math.max(2 * r, 20 * size);
     return [x, y, hw, bh, hr, y - bh - 0.6 * hr];
   }
 
@@ -102,13 +109,29 @@ export class Zombie {
   }
 }
 
+/** Khung long: 1 con to, nhieu mau, di thang giua man hinh va cham. */
+export class Dino extends Zombie {
+  constructor(rng) {
+    super(1, rng);
+    this.isDino = true;
+    this.size = C.DINO_SIZE;
+    this.xw = rng.uniform(-0.3, 0.3);
+    this.vz = (C.Z_FAR - C.Z_NEAR) / C.DINO_CROSS_S;
+    this.hp = this.maxHp = C.DINO_HP;
+  }
+}
+
 export class Game {
-  constructor(seed) {
+  constructor(seed, mode = 'zombie') {
     this.rng = makeRng(seed);
+    this.mode = mode;                                // 'zombie' | 'dino'
     this.reset();
   }
 
+  setMode(mode) { this.mode = mode; this.reset(); }
+
   reset() {
+    this.dinoKills = 0;
     this.zombies = [];
     this.lives = C.TEAM_LIVES;
     this.teamKills = 0;
@@ -162,7 +185,13 @@ export class Game {
     st.score += pts;                                 // diem trung: cho nguoi ban trung
     st.hits += 1;
     let label = `+${pts}` + (part === 'head' ? ' ĐẦU' : '');
-    if (zb.hp <= 0) {
+    if (zb.hp <= 0 && zb.isDino) {
+      zb.state = 'dying'; zb.deadAt = now;
+      st.kills += 1;
+      this.dinoKills += 1;
+      this.spawnTimer = C.DINO_RESPAWN_S;            // nghi mot chut roi khung long moi xuat hien
+      label += ' HẠ KHỦNG LONG!';
+    } else if (zb.hp <= 0) {
       zb.state = 'dying'; zb.deadAt = now;
       st.kills += 1;                                 // mang ha: ghi rieng cho nguoi ket lieu
       this.teamKills += 1;
@@ -176,7 +205,14 @@ export class Game {
   update(dt, now) {
     if (this.over) return;
     this.spawnTimer -= dt;
-    while (this.spawnTimer <= 0) {
+    if (this.mode === 'dino') {
+      if (this.spawnTimer <= 0 && !this.zombies.some(z => z.isDino && z.state === 'alive')) {
+        this.zombies.push(new Dino(this.rng));
+        this.spawned += 1;
+      }
+      if (this.spawnTimer <= 0) this.spawnTimer = 1e9;   // chi sinh lai khi con cu bi ha
+    }
+    while (this.mode === 'zombie' && this.spawnTimer <= 0) {
       this.zombies.push(new Zombie(this.level, this.rng));
       this.spawned += 1;
       this.spawnTimer += this.spawnInterval();
@@ -187,11 +223,13 @@ export class Game {
       zb.z -= zb.vz * dt;
       if (zb.z <= C.Z_NEAR) {                        // lot qua day: tru mau dung 1 lan
         zb.state = 'gone';
-        this.lives -= 1;
-        this.effects.push({ x: zb.geom()[0], y: BOTTOM - 20, t: now, color: '#f55', text: '-1 máu' });
+        const loss = zb.isDino ? 3 : 1;
+        this.lives -= loss;
+        this.effects.push({ x: zb.geom()[0], y: BOTTOM - 20, t: now, color: '#f55', text: `-${loss} máu` });
+        if (zb.isDino) this.spawnTimer = C.DINO_RESPAWN_S;
       }
     }
-    this.zombies = this.zombies.filter(z => z.state === 'alive' || (z.state === 'dying' && now - z.deadAt < 0.35));
+    this.zombies = this.zombies.filter(z => z.state === 'alive' || (z.state === 'dying' && now - z.deadAt < (z.isDino ? 1.2 : 0.35)));
     if (this.lives <= 0) { this.lives = 0; this.over = true; }
   }
 }

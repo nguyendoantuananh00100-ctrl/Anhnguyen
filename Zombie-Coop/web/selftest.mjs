@@ -1,6 +1,6 @@
 // Test logic bang tay gia lap (khong can camera):  node selftest.mjs
 import assert from 'node:assert/strict';
-import { C, Game, Player, Zombie, assignHands, makeRng, dist } from './game.js';
+import { C, Game, Player, Zombie, Dino, assignHands, makeRng, dist } from './game.js';
 
 const { W, H } = C;
 let ok = 0;
@@ -246,4 +246,25 @@ const headCenter = zb => { const g = zb.geom(); return [g[0], g[5]]; };
   pass(`8. dt-doc-lap: spawn ${g30.spawned} (30fps) vs ${g60.spawned} (60fps)`);
 }
 
-console.log(`\n${ok}/8 test dat`);
+// ---- 9. che do khung long: 1 con, nhieu mau, ha xong moi sinh con moi ----
+{
+  const g = new Game(11, 'dino');
+  let now = 0;
+  for (let i = 0; i < 60; i++) { now += 1 / 30; g.update(1 / 30, now); }
+  const alive = g.zombies.filter(z => z.state === 'alive');
+  assert.equal(alive.length, 1); assert.ok(alive[0].isDino);
+  const d = alive[0];
+  assert.equal(d.hp, C.DINO_HP);
+  assert.ok(d.geom()[4] > new Zombie(1, rng(1)).geom()[4]);              // to hon zombie
+  let shots = 0;
+  while (d.state === 'alive') { g.applyShots([shot(shots % 2, ...bodyCenter(d))], now); shots += 1; }
+  assert.equal(shots, C.DINO_HP);                                         // ban than: 1 phat 1 mau
+  assert.equal(g.dinoKills, 1);
+  for (let i = 0; i < 30; i++) { now += 1 / 30; g.update(1 / 30, now); }
+  assert.equal(g.zombies.filter(z => z.state === 'alive').length, 0);     // dang nghi
+  for (let i = 0; i < 60; i++) { now += 1 / 30; g.update(1 / 30, now); }
+  assert.equal(g.zombies.filter(z => z.state === 'alive' && z.isDino).length, 1);
+  pass('9. khung long: 1 con, ' + C.DINO_HP + ' mau, ha xong nghi roi sinh con moi');
+}
+
+console.log(`\n${ok}/9 test dat`);

@@ -18,7 +18,7 @@ const HAND_CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],
 const game = new Game();
 const players = [new Player(0), new Player(1)];
 const tester = new DriftTester();
-const ui = { test: false, debug: false, fps: 0 };
+const ui = { test: false, debug: false, fps: 0, cam: false };   // cam: hien hinh camera lam nen (mac dinh tat cho do roi)
 let landmarker = null, dets = [], plan = [['lost', null], ['lost', null]];
 let lastVT = -1, prev = performance.now() / 1000;
 
@@ -56,7 +56,7 @@ async function loadLandmarker() {
 }
 
 async function start() {
-  $('go').disabled = true;
+  $('go').disabled = true; $('goDino').disabled = true;
   try { await document.documentElement.requestFullscreen?.(); } catch (e) { /* khong bat buoc */ }
   try { await screen.orientation?.lock?.('landscape'); } catch (e) { /* khong bat buoc */ }
   try {
@@ -70,7 +70,7 @@ async function start() {
   } catch (e) {
     console.error(e);
     setMsg(e && e.message ? e.message : String(e), true);
-    $('go').disabled = false;
+    $('go').disabled = false; $('goDino').disabled = false;
     return;
   }
   try { await navigator.wakeLock?.request('screen'); } catch (e) { /* khong bat buoc */ }
@@ -118,7 +118,48 @@ function txt(s, x, y, size, color, align = 'left') {
   ctx.fillText(s, x, y);
 }
 
+function drawDino(zb) {
+  const [x, y, hw, bh, hr, hc] = zb.geom();
+  const dying = zb.state === 'dying';
+  const skin = dying ? '#5a5a5a' : '#3f7d3a', belly = dying ? '#777' : '#a9c46a', dark = dying ? '#444' : '#2a5526';
+  ctx.fillStyle = dark;                                 // duoi
+  ctx.beginPath(); ctx.moveTo(x - hw * 0.6, y - bh * 0.45); ctx.lineTo(x - hw * 2.1, y - bh * 0.15);
+  ctx.lineTo(x - hw * 0.5, y - bh * 0.2); ctx.fill();
+  ctx.fillRect(x - hw * 0.7, y - bh * 0.3, hw * 0.45, bh * 0.3);   // 2 chan
+  ctx.fillRect(x + hw * 0.25, y - bh * 0.3, hw * 0.45, bh * 0.3);
+  ctx.fillStyle = skin;                                 // than
+  ctx.beginPath(); ctx.ellipse(x, y - bh * 0.55, hw, bh * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = belly;
+  ctx.beginPath(); ctx.ellipse(x + hw * 0.15, y - bh * 0.5, hw * 0.55, bh * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = skin;                                 // co
+  ctx.fillRect(x - hr * 0.45, hc, hr * 0.9, (y - bh * 0.85) - hc);
+  ctx.fillStyle = dark;                                 // gai lung
+  for (let i = 0; i < 4; i++) {
+    const sx = x - hw * 0.7 + i * hw * 0.35, sy = y - bh * 0.92 + Math.abs(i - 1.5) * bh * 0.04;
+    ctx.beginPath(); ctx.moveTo(sx - hr * 0.2, sy + hr * 0.15); ctx.lineTo(sx, sy - hr * 0.35); ctx.lineTo(sx + hr * 0.2, sy + hr * 0.15); ctx.fill();
+  }
+  ctx.fillStyle = skin;                                 // dau + ham
+  ctx.beginPath(); ctx.arc(x, hc, hr, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7a1f1f';
+  ctx.beginPath(); ctx.ellipse(x, hc + hr * 0.45, hr * 0.6, hr * 0.28, 0, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(x + i * hr * 0.22 - hr * 0.07, hc + hr * 0.45); ctx.lineTo(x + i * hr * 0.22, hc + hr * 0.62);
+    ctx.lineTo(x + i * hr * 0.22 + hr * 0.07, hc + hr * 0.45); ctx.fill();
+  }
+  ctx.fillStyle = '#ffd400';
+  const e = Math.max(2, hr / 5);
+  ctx.beginPath(); ctx.arc(x - hr / 2.6, hc - hr / 4, e, 0, Math.PI * 2); ctx.arc(x + hr / 2.6, hc - hr / 4, e, 0, Math.PI * 2); ctx.fill();
+  if (!dying) {                                         // thanh mau tren dau
+    const bw = Math.max(80, hw * 2), bx = x - bw / 2, by = hc - hr - 18;
+    ctx.fillStyle = '#300'; ctx.fillRect(bx, by, bw, 9);
+    ctx.fillStyle = '#e33'; ctx.fillRect(bx, by, bw * zb.hp / zb.maxHp, 9);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 9);
+  }
+}
+
 function drawZombie(zb) {
+  if (zb.isDino) return drawDino(zb);
   const [x, y, hw, bh, hr, hc] = zb.geom();
   const dying = zb.state === 'dying';
   const body = dying ? '#5a5a5a' : (zb.maxHp === 1 ? '#963232' : '#692323');
@@ -156,10 +197,19 @@ function drawCrosshair(p, now) {
 }
 
 function render(now) {
-  ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
-  if (video.readyState >= 2) ctx.drawImage(video, 0, 0, W, H); else { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, W, H); }
-  ctx.restore();
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+  if (ui.cam && video.readyState >= 2) {
+    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, W, H);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+  } else {                                              // nen toi don gian: troi dem + mat dat
+    const sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
+    sky.addColorStop(0, '#0b0f1e'); sky.addColorStop(1, '#1d2338');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, HORIZON);
+    const gr = ctx.createLinearGradient(0, HORIZON, 0, H);
+    gr.addColorStop(0, '#1c2418'); gr.addColorStop(1, '#2e3a26');
+    ctx.fillStyle = gr; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  }
 
   ctx.strokeStyle = '#505050'; ctx.lineWidth = 1;       // duong chan troi + vung dem giua
   ctx.beginPath(); ctx.moveTo(0, HORIZON); ctx.lineTo(W, HORIZON); ctx.stroke();
@@ -193,7 +243,12 @@ function render(now) {
     ctx.fillStyle = i < game.lives ? '#e63c3c' : '#464646';
     ctx.beginPath(); ctx.arc(W / 2 - 60 + i * 20, 22, 7, 0, Math.PI * 2); ctx.fill();
   }
-  txt(`Cấp ${game.level}   hạ ${game.teamKills % C.KILLS_PER_LEVEL}/${C.KILLS_PER_LEVEL}`, W / 2, 56, 16, '#fff', 'center');
+  if (game.mode === 'dino') {
+    const d = game.zombies.find(z => z.isDino && z.state === 'alive');
+    txt(`KHỦNG LONG ${d ? `${d.hp}/${d.maxHp} máu` : 'sắp tới…'}   đã hạ ${game.dinoKills}`, W / 2, 56, 16, '#fff', 'center');
+  } else {
+    txt(`Cấp ${game.level}   hạ ${game.teamKills % C.KILLS_PER_LEVEL}/${C.KILLS_PER_LEVEL}`, W / 2, 56, 16, '#fff', 'center');
+  }
   const [s1, s2] = game.stats;
   txt(`P1 ${s1.score}  (${s1.kills} hạ)`, 12, 30, 20, PLAYER_COLORS[0]);
   txt(`P2 ${s2.score}  (${s2.kills} hạ)`, W - 12, 30, 20, PLAYER_COLORS[1], 'right');
@@ -228,13 +283,26 @@ function render(now) {
 
 // ============================== DIEU KHIEN ==============================
 const doReset = () => game.reset();
+const modeLabel = () => { $('bMode').textContent = game.mode === 'dino' ? 'Chơi zombie' : 'Khủng long'; };
+const doMode = () => { game.setMode(game.mode === 'dino' ? 'zombie' : 'dino'); modeLabel(); };
 const doTest = () => { ui.test = !ui.test; tester.rows = [[], []]; };
 const doDebug = () => { ui.debug = !ui.debug; };
-$('go').addEventListener('click', start);
+const doCam = () => { ui.cam = !ui.cam; $('bCam').textContent = ui.cam ? 'Ẩn camera' : 'Hiện camera'; };
+$('go').addEventListener('click', () => { game.setMode('zombie'); modeLabel(); start(); });
+$('goDino').addEventListener('click', () => { game.setMode('dino'); modeLabel(); start(); });
+$('bMode').addEventListener('click', doMode);
 $('bReset').addEventListener('click', doReset);
 $('bTest').addEventListener('click', doTest);
 $('bDebug').addEventListener('click', doDebug);
+$('bCam').addEventListener('click', doCam);
 addEventListener('keydown', e => {
-  if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug();
+  if (e.key === 'r') doReset(); else if (e.key === 't') doTest(); else if (e.key === 'd') doDebug(); else if (e.key === 'c') doCam();
 });
 window.__zc = { game, players, ui };                     // de kiem thu / debug tren console
+
+// Man hinh "Xoay ngang": nut "Choi luon" thu ep ngang (toan man hinh), neu khong duoc thi cho choi man doc.
+document.getElementById('bRotate')?.addEventListener('click', async () => {
+  try { await document.documentElement.requestFullscreen?.(); } catch (e) { /* khong bat buoc */ }
+  try { await screen.orientation?.lock?.('landscape'); } catch (e) { /* khong bat buoc */ }
+  document.body.classList.add('cho-doc');
+});
