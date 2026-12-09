@@ -24,6 +24,10 @@ p{line-height:1.5}
 .lead{color:var(--mut);margin:0 0 18px}
 .daily{background:linear-gradient(135deg,#3a2f12,#2a2340);border:1px solid #6b5a22;border-radius:16px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.5}.daily:empty{display:none}.daily b{color:#ffd76b}.daily small{display:block;color:var(--mut);font-size:12.5px}.daily.done{border-color:#2f7a5e;background:linear-gradient(135deg,#123a2c,#2a2340)}
 .evo{margin-top:10px;width:100%}
+.sheet{position:fixed;inset:0;z-index:16;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+.sheetBox{background:var(--panel);border-radius:20px 20px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));width:100%;max-width:520px;max-height:92vh;overflow-y:auto}
+.sheetBox h2{margin:0 0 6px;color:var(--ink)}.sheetBox ol{margin:6px 0 10px;padding-left:20px}.sheetBox .btn{width:100%;margin-top:8px;display:block;text-align:center;text-decoration:none;color:inherit}.sheetBox .btn.pri{color:#2a1a00}
+#rdPrev{display:flex;gap:10px;justify-content:center;margin:8px 0}#rdPrev img{width:42%;aspect-ratio:1;object-fit:contain;background:#fff1;border-radius:12px}
 .big{display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;border-radius:16px;background:var(--panel);margin:0 0 10px;font-size:17px;font-weight:600;text-align:left}
 .big small{display:block;font-weight:400;color:var(--mut);font-size:13px;margin-top:2px}
 .big .ic{font-size:26px;width:34px;text-align:center}
@@ -142,6 +146,10 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .mv:disabled{opacity:.4}
 #arenaCode{font-size:40px;font-weight:800;letter-spacing:6px;text-align:center;color:var(--acc);margin:6px 0}
 .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#modelCv{display:block;width:min(100%,300px);height:auto;margin:8px auto;border-radius:14px;
+  background:radial-gradient(circle at 50% 55%,#423659,var(--panel2))}
+#modelAngle{display:block;width:100%;accent-color:var(--acc);touch-action:pan-x}
+#modelSheet .note{margin:6px 0}
 </style>
 </head>
 <body>
@@ -164,6 +172,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <button class="big" id="goRoom" hidden><span class="ic">🏠</span><span id="goRoomT">Vào phòng</span></button>
   <button class="big" id="goArena"><span class="ic">⚔️</span><span>Đấu trường<small>Xem sinh vật tự chiến đấu theo ngũ hành, với máy, bạn cùng máy hoặc qua mạng</small></span></button>
   <h2 id="galT">Bộ sưu tập</h2>
+  <button class="chip" id="modelSample">Thử mẫu Mèo Cốm 3D</button>
   <div class="tabs"><button class="chip on" id="tabMine">Của tôi</button><button class="chip" id="tabAll">Mọi người</button></div>
   <div class="statline" id="galStat"></div>
   <div class="grid" id="gal"></div>
@@ -217,7 +226,9 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     <div class="lab">Kích cỡ</div>
     <div class="chips" id="szChips"></div>
     <div class="row" style="margin-top:10px"><button class="chip" id="faceBtn">↔ Đổi đầu/đuôi (nếu nó đi lùi)</button><button class="chip" id="aiBtn" hidden>✨ Hỏi Gemini</button></div>
-    <div class="elb" id="elLine"></div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><button class="chip" id="redrawBtn">🎨 Gemini vẽ lại kiểu 3D</button><button class="chip" id="artBtn" hidden></button></div>
+    <button class="chip" id="modelBtn" style="margin-top:8px">Mô hình 3D cho Đêm Thạch Ma</button>
+  <div class="elb" id="elLine"></div>
     <div class="lab" id="traitT">Tính cách</div>
     <div id="traits" style="font-size:15px"></div>
     <div id="stats" style="margin-top:8px"></div>
@@ -293,6 +304,40 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   </div>
 </div>
 
+<!-- GEMINI VẼ LẠI -->
+<div class="sheet" id="rdSheet" hidden><div class="sheetBox">
+  <h2>🎨 Gemini vẽ lại kiểu 3D</h2>
+  <p class="note">Gemini biến tranh thành nhân vật kiểu đồ chơi 3D, giữ nguyên thiết kế. Hình mới sẽ dùng trong phòng, đấu trường và làm quái trong Đêm Thạch Ma. Bấm “Dùng tranh gốc” để quay lại bất cứ lúc nào.</p>
+  <div id="rdPrev"></div>
+  <div class="lab">Cách miễn phí: nhờ app Gemini vẽ giúp</div>
+  <ol class="note"><li>Bấm <b>Lưu tranh</b>, rồi <b>Chép câu lệnh</b>.</li><li>Bấm <b>Mở Gemini</b>, đính kèm tranh vừa lưu, dán câu lệnh và gửi.</li><li>Tải ảnh Gemini vẽ về máy, quay lại đây bấm <b>Chọn ảnh Gemini đã vẽ</b>. Game tự xoá nền trắng.</li></ol>
+  <div class="row" style="gap:8px"><button class="btn grow" id="rdSave">💾 Lưu tranh</button><button class="btn grow" id="rdCopy">📋 Chép câu lệnh</button></div>
+  <a class="btn" id="rdOpen" href="https://gemini.google.com/app" target="_blank" rel="noopener">Mở Gemini ↗</a>
+  <button class="btn pri" id="rdPick">🖼️ Chọn ảnh Gemini đã vẽ</button>
+  <input type="file" id="rdFile" accept="image/*" hidden>
+  <div class="lab">Cách tự động: game gọi Gemini (có tính phí)</div>
+  <p class="note" id="rdAutoNote"></p>
+  <button class="btn" id="rdAuto">✨ Vẽ tự động ngay trong game</button>
+  <button class="btn ghost" id="rdClose">Đóng</button>
+</div></div>
+
+<!-- MÔ HÌNH CHO ĐÊM THẠCH MA -->
+<div class="sheet" id="modelSheet" hidden><div class="sheetBox" role="dialog" aria-modal="true" aria-labelledby="modelTitle">
+  <h2 id="modelTitle">Mô hình 3D</h2>
+  <p class="note">Dùng trong chế độ chơi một mình của Đêm Thạch Ma. Chọn tệp .glb tĩnh, tối đa 12 MB.</p>
+  <canvas id="modelCv" width="300" height="300" hidden aria-label="Xem trước mô hình 3D"></canvas>
+  <label id="modelAngleRow" class="note" hidden>Chỉnh mặt trước hướng về bạn
+    <input id="modelAngle" type="range" min="-180" max="180" step="5" value="0">
+  </label>
+  <p id="modelStatus" class="note" role="status"></p>
+  <button class="btn" id="modelPick">Chọn tệp .glb</button>
+  <input type="file" id="modelFile" accept=".glb,model/gltf-binary" hidden>
+  <button class="btn pri" id="modelSave" hidden>Lưu mô hình</button>
+  <a class="btn pri" id="modelPlay" hidden>Thử trong Đêm Thạch Ma</a>
+  <button class="btn bad" id="modelRemove" hidden>Gỡ mô hình 3D</button>
+  <button class="btn ghost" id="modelClose">Đóng</button>
+</div></div>
+
 <!-- CÀI ĐẶT -->
 <div class="scr solid" id="set">
   <div class="row" style="margin-bottom:6px"><button class="btn ghost" id="setBack">‹ Về</button><span class="grow" style="text-align:center;font-weight:600">AI &amp; cài đặt</span><span style="width:60px"></span></div>
@@ -306,6 +351,9 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <input class="field" id="workerIn" type="url" placeholder="https://tranh-song.ten-ban.workers.dev" autocomplete="off">
   <div class="lab">Tên mô hình Gemini</div>
   <input class="field" id="modelIn" placeholder="Để trống: game tự chọn bản Flash mới nhất" autocomplete="off">
+  <div class="lab">Mô hình vẽ ảnh (cho nút 🎨 Gemini vẽ lại)</div>
+  <input class="field" id="imgModelIn" placeholder="Để trống: game tự chọn bản vẽ ảnh rẻ nhất" autocomplete="off">
+  <p class="note">Vẽ ảnh bằng khóa API không có lượt miễn phí: khóa phải bật thanh toán, mỗi lần vẽ khoảng 0,034 USD (gần 900 đồng). Muốn miễn phí thì dùng cách “nhờ app Gemini” trong nút 🎨.</p>
   <div class="row" style="margin-top:12px"><button class="btn pri" id="setTest">Lưu và kiểm tra</button><span class="note grow" id="setMsg"></span></div>
   <p class="note">Hướng dẫn lấy khóa từng bước: <a href="https://github.com/nguyendoantuananh00100-ctrl/anhnguyen/blob/main/sinh-vat/HUONG-DAN-AI.md" target="_blank" rel="noopener">HUONG-DAN-AI.md</a>. Lưu ý: ở gói miễn phí, Google có thể dùng ảnh gửi lên để cải thiện dịch vụ.</p>
   <h2>Âm thanh</h2>
@@ -314,6 +362,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <div class="tog"><span>Sinh vật 3D (tắt nếu máy chạy chậm)</span><input type="checkbox" id="d3In"></div>
 </div>
 
+<script src="../chung/kho-mo-hinh.js"></script>
+<script src="../chung/mo-hinh-3d.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -332,9 +382,11 @@ let CRE=[],ROOM=[];
 try{CRE=JSON.parse(localStorage.getItem('tranhsong-cre')||'[]')}catch(e){}
 try{ROOM=JSON.parse(localStorage.getItem('tranhsong-room')||'[]')}catch(e){}
 function saveCre(){
+  const evicted=[];
   ROOM=ROOM.filter(id=>CRE.some(c=>c.id===id));
-  for(let n=0;n<40;n++){try{localStorage.setItem('tranhsong-cre',JSON.stringify(CRE));localStorage.setItem('tranhsong-room',JSON.stringify(ROOM));return true}
-    catch(e){const old=CRE.filter(c=>!ROOM.includes(c.id));if(!old.length&&CRE.length<2)return false;const v=(old.length?old:CRE)[old.length?old.length-1:CRE.length-1];CRE=CRE.filter(c=>c!==v);toast('Bộ nhớ đầy, đã xóa tranh cũ nhất')}}
+  for(let n=0;n<40;n++){try{localStorage.setItem('tranhsong-cre',JSON.stringify(CRE));localStorage.setItem('tranhsong-room',JSON.stringify(ROOM));
+    for(const id of evicted)KhoMoHinh.remove(id).catch(()=>{});return true}
+    catch(e){const old=CRE.filter(c=>!ROOM.includes(c.id));if(!old.length&&CRE.length<2)return false;const v=(old.length?old:CRE)[old.length?old.length-1:CRE.length-1];CRE=CRE.filter(c=>c!==v);evicted.push(v.id);toast('Bộ nhớ đầy, đã xóa tranh cũ nhất')}}
   return false}
 
 /* ================= từ điển 345 loại ================= */
@@ -983,7 +1035,7 @@ function updAmb(now){if(now-ambT<500)return;ambT=now;let tgt=[1,1,1];
 function mesh3(d,t){if(SET.d3===false||!t.im)return null;initGL3();if(!P3)return null;
   if(t.m&&(t.m.face!==(d.face||1)||t.m.mv!==d.mv)){try{gl.deleteBuffer(t.m.vb);gl.deleteBuffer(t.m.ib);gl.deleteTexture(t.m.g)}catch(e){}t.m=null}
   if(t.m===undefined||t.m===null&&!t.mFail){try{t.m=build3D(t.im,d);if(!t.m)t.mFail=1}catch(e){console.warn(e);t.m=null;t.mFail=1}}return t.m}
-function drawCre(d,x,y,hpx,o){const t=texOf(d);if(!t)return null;const m=mesh3(d,t);if(m)return drawCre3(d,t,x,y,hpx,o);use3(false);const wpx=hpx*t.w/t.h;
+function drawCre(d,x,y,hpx,o){const t=texOf(d);if(!t)return null;const m=d.flat?null:mesh3(d,t);if(m)return drawCre3(d,t,x,y,hpx,o);use3(false);const wpx=hpx*t.w/t.h;
   gl.bindTexture(gl.TEXTURE_2D,t.g);gl.uniform2f(U.uPos,x,y);gl.uniform2f(U.uSize,wpx,hpx);gl.uniform2f(U.uRes,W,H);
   gl.uniform1f(U.uT,o.t);gl.uniform1f(U.uMode,MODE[o.mode||d.mv]);gl.uniform1f(U.uFlip,o.flip);gl.uniform1f(U.uMov,o.mov||0);gl.uniform1f(U.uFace,d.face||1);gl.uniform1f(U.uWag,o.wag||0);
   gl.uniform1f(U.uSqx,o.sqx||1);gl.uniform1f(U.uSqy,o.sqy||1);gl.uniform1f(U.uRot,o.rot||0);gl.uniform1f(U.uAlpha,o.alpha==null?1:o.alpha);gl.uniform1f(U.uGlow,o.glow||0);
@@ -1041,7 +1093,7 @@ $('padDone').onclick=()=>{if(!padStrokes.length){toast('Vẽ gì đó trước �
 const EVO_WIN=3,EVO_MAX=3;let EVO=null;
 function openEvo(c){const im=new Image();im.onload=()=>{const a=im.width/im.height,m=250,w=a>=1?m:m*a,h=a>=1?m/a:m;EVO={c,im,box:{x:200-w/2,y:205-h/2,w,h}};padStrokes=[];
     $('padTitle').textContent='Vẽ thêm cho '+c.name+' (cánh, sừng, hoa văn…)';$('padDone').textContent='Tiến hoá 🌱';ac();show('pad');const r=pc.getBoundingClientRect();pc.width=pc.height=Math.round(r.width*Math.min(2,devicePixelRatio||1));padRedraw();
-    toast('Vẽ thêm bộ phận mới lên '+c.name+'. Nét vẽ mới sẽ đổi sức mạnh của nó!',3200)};im.src=c.img}
+    toast('Vẽ thêm bộ phận mới lên '+c.name+'. Nét vẽ mới sẽ đổi sức mạnh của nó!',3200)};im.src=c.art==='3d'&&c.imgAlt?c.imgAlt:c.img}
 function finishEvo(){const c=EVO.c,S=2,W2=400*S,cv=mk(W2,W2),x=cv.getContext('2d'),b=EVO.box;x.drawImage(EVO.im,b.x*S,b.y*S,b.w*S,b.h*S);x.setTransform(S,0,0,S,0,0);x.lineCap=x.lineJoin='round';
   for(const st of padStrokes){x.strokeStyle=st.c;x.lineWidth=st.s;x.beginPath();st.p.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));if(st.p.length===1)x.lineTo(st.p[0][0]+.1,st.p[0][1]);x.stroke()}
   x.setTransform(1,0,0,1,0,0);
@@ -1052,7 +1104,7 @@ function finishEvo(){const c=EVO.c,S=2,W2=400*S,cv=mk(W2,W2),x=cv.getContext('2d
     if(d[i*4+3]>20){const xx=i%W2,yy=(i/W2)|0;x0=Math.min(x0,xx);x1=Math.max(x1,xx);y0=Math.min(y0,yy);y1=Math.max(y1,yy)}}
   x.putImageData(id,0,0);const pad=6;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W2-1,x1+pad);y1=Math.min(W2-1,y1+pad);
   const sc=Math.min(1,512/Math.max(x1-x0+1,y1-y0+1)),o=mk(Math.round((x1-x0+1)*sc),Math.round((y1-y0+1)*sc));o.getContext('2d').drawImage(cv,x0,y0,x1-x0+1,y1-y0+1,0,0,o.width,o.height);
-  const old=c.stats?{...c.stats}:{};c.img=o.toDataURL('image/png');c.evo=(c.evo||0)+1;c.gene=geneOf(o);applyGene(c);
+  const old=c.stats?{...c.stats}:{};c.img=o.toDataURL('image/png');c.imgAlt=null;c.art=null;c.flat=0;c.evo=(c.evo||0)+1;c.gene=geneOf(o);applyGene(c);
   const t=TEX.get(c.id);if(t){try{if(t.g)gl.deleteTexture(t.g);if(t.m){gl.deleteBuffer(t.m.vb);gl.deleteBuffer(t.m.ib);gl.deleteTexture(t.m.g)}}catch(e){}TEX.delete(c.id)}
   c.lines=(c.lines||[]).filter(l=>!/^Tớ vừa tiến hoá/.test(l));c.lines.push('Tớ vừa tiến hoá lần '+c.evo+', mạnh hơn rồi nè!');
   EVO=null;padStrokes=[];saveCre();openBorn(c);const up=Object.keys(GS).filter(k=>k!=='all'&&(c.stats[k]||0)>(old[k]||0)).map(k=>GS[k]).join(', ');
@@ -1156,9 +1208,10 @@ function renderBorn(){const c=BORN.c;$('nameIn').value=c.name;
   {const e=$('geneLine');e.textContent='';if(c.geneWhy&&c.geneWhy.length){const b=document.createElement('b');b.textContent='🧬 Gen tranh vẽ: nét vẽ của bạn quyết định sức mạnh';e.appendChild(b);
     for(const[ic,t,k,v]of c.geneWhy){const d=document.createElement('div');d.textContent=ic+' '+t+' → '+GS[k]+' ';const sp=document.createElement('span');sp.className=v>0?'up':'dn';sp.textContent=(v>0?'+':'')+v;d.appendChild(sp);e.appendChild(d)}}}
   {const sp=spcOf(c),e=$('spcLine');e.innerHTML='🌟 Tuyệt kỹ '+(c.el?elName(c.el):'')+': <b></b><br><small class="note"></small>';e.querySelector('b').textContent=sp.ic+' '+sp.ten+(c.evo?' · cấp '+(c.evo+1):'');e.querySelector('small').textContent=sp.mt+(c.evo?' · mạnh hơn '+(c.evo*15)+'% nhờ tiến hoá':'')+(c.el&&!c.elLock?' · đổi theo hệ khi hệ đổi':'')}
-  $('aiBtn').hidden=!(SET.key||SET.worker)||c.aiBusy;$('bornDel').hidden=BORN.fresh;
+  $('aiBtn').hidden=!(SET.key||SET.worker)||c.aiBusy;{const rb=$('redrawBtn');rb.disabled=!!c.rdBusy;rb.textContent=c.rdBusy?'⏳ Gemini đang vẽ lại…':c.art?'🎨 Gemini vẽ lại lần nữa':'🎨 Gemini vẽ lại kiểu 3D';const ab=$('artBtn');ab.hidden=!c.imgAlt;ab.textContent=c.art==='3d'?'🖍️ Dùng tranh gốc':'🧸 Dùng bản Gemini vẽ'}$('bornDel').hidden=BORN.fresh;
   {const b=$('evoBtn'),ev=c.evo||0,need=EVO_WIN*(ev+1),w=c.wins||0;b.hidden=BORN.fresh||c.owner!==CURP;b.disabled=ev>=EVO_MAX||w<need;
     b.textContent=ev>=EVO_MAX?'🌳 Đã tiến hoá tối đa ('+EVO_MAX+' lần)':w>=need?'🌱 Tiến hoá! Vẽ thêm lên '+c.name:'🌱 Tiến hoá: thắng thêm '+(need-w)+' trận ('+w+'/'+need+')'}
+  $('modelBtn').hidden=c.owner!==CURP;
   $('bornGo').textContent=ROOM.includes(c.id)?'Gặp nó trong phòng 🏠':'Thả vào phòng 🏠'}
 $('nameIn').oninput=e=>{BORN.c.name=e.target.value.trim()||'Bé';saveCre()};
 $('faceBtn').onclick=()=>{BORN.c.face=-(BORN.c.face||1);BORN.c.faceAuto=1;saveCre();toast('Đã đổi. Sinh vật ở khung trên phải đang nhìn sang phải.')};
@@ -1166,7 +1219,7 @@ $('aiBtn').onclick=()=>runAI(BORN.c);
 function lockEl(){const c=BORN&&BORN.c;if(c&&!c.elLock){if(!c.el)ensureEl(c);c.elLock=1;saveCre()}}
 $('bornBack').onclick=()=>{lockEl();show('home')};
 $('evoBtn').onclick=()=>{const c=BORN.c;lockEl();openEvo(c)};
-$('bornDel').onclick=()=>{const c=BORN.c;CRE=CRE.filter(x=>x!==c);ROOM=ROOM.filter(i=>i!==c.id);saveCre();show('home')};
+$('bornDel').onclick=()=>{const c=BORN.c;CRE=CRE.filter(x=>x!==c);ROOM=ROOM.filter(i=>i!==c.id);if(saveCre())KhoMoHinh.remove(c.id).catch(()=>{});show('home')};
 $('bornGo').onclick=()=>{lockEl();const c=BORN.c;const isNew=!ROOM.includes(c.id);if(isNew){ROOM.push(c.id);if(ROOM.length>8)ROOM.shift();saveCre()}enterRoom(c.id)};
 async function runAI(c,tex){
   c.aiBusy=true;if(BORN&&BORN.c===c)renderBorn();
@@ -1174,6 +1227,230 @@ async function runAI(c,tex){
     const a=await askGemini(jpegOf(img));applyAI(c,a);saveCre();toast('✨ Gemini: '+c.name+' là '+c.vi)}
   catch(e){toast('Gemini: '+(e.message||'lỗi kết nối'),3500)}
   c.aiBusy=false;if(BORN&&BORN.c===c&&SCR==='born')renderBorn()}
+
+/* ================= Gemini vẽ lại tranh thành nhân vật kiểu 3D ================= */
+// Ảnh vẽ lại thay cho hình sinh vật (c.img); tranh gốc giữ ở c.imgAlt để đổi qua lại. c.art='3d' khi đang dùng bản Gemini.
+const RD_PROMPT=c=>`Turn this hand-drawn creature into a cute 3D game character, like a stylized Pixar/clay toy figure.${c&&c.vi?' The kid who drew it says it is: '+c.vi+'.':''} Keep the exact same design as the drawing: same body shape and proportions, same colors, same number of eyes, legs, arms, ears, horns, wings and tail, same face expression, and keep the hand-drawn outline strokes as colored lines on the figure. Do not add clothes, accessories or extra body parts. Show the full body in a 3/4 front view, facing the camera, centered and filling most of the frame. Plain pure white background, soft even studio lighting, no shadow on the floor, no text, no other objects.`;
+let IMODELS=null;
+async function listImgModels(){if(IMODELS)return IMODELS;IMODELS=[];
+  try{const r=await fetch(GBASE+'?pageSize=200',{headers:{'x-goog-api-key':SET.key}});const j=await r.json();
+    const ver=n=>{const x=n.match(/(\d+(?:\.\d+)?)/);return x?+x[1]:0};
+    const cost=n=>/pro/.test(n)?3:/nano-banana|lite/.test(n)?0:1; // rẻ trước: Nano Banana / bản Lite; bản Pro đắt nhất để cuối
+    IMODELS=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))
+      .filter(n=>/^gemini.*(image|nano-banana)/.test(n)&&!/imagen|embed|tts|live|audio/.test(n))
+      .sort((a,b)=>cost(a)-cost(b)||(/preview/.test(a)-/preview/.test(b))||(ver(b)-ver(a)))}catch(e){}
+  return IMODELS}
+function rdErr(st,m){
+  if(st===429&&/limit: ?0|free.?tier|billing/i.test(m))return 'Khóa này chưa bật thanh toán nên Gemini không vẽ ảnh được (vẽ ảnh qua API không có lượt miễn phí). Dùng cách miễn phí qua app Gemini ở trên nhé.';
+  if(st===429)return 'Gemini đang hết lượt vẽ tạm thời. Thử lại sau ít phút nhé.';
+  if(st===400&&/billing|not available|location/i.test(m))return 'Khóa này chưa vẽ ảnh được (cần bật thanh toán, hoặc khu vực chưa hỗ trợ). Dùng cách miễn phí qua app Gemini nhé.';
+  return gErr(st,m)}
+async function gemImage(c,b64){
+  if(SET.worker){const ac3=new AbortController(),to=setTimeout(()=>ac3.abort(),90000);
+    try{const r=await fetch(SET.worker,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'redraw',image:b64,mime:'image/jpeg',loai:c.vi||''}),signal:ac3.signal});
+      const j=await r.json().catch(()=>({}));if(!r.ok||j.error||!j.image)throw new Error(j.error||('Worker trả lỗi '+r.status+'. Hãy cập nhật worker.js mới.'));return j}
+    catch(e){if(e.name==='AbortError')throw new Error('Gemini vẽ quá lâu nên game bỏ qua. Thử lại sau nhé.');throw e}finally{clearTimeout(to)}}
+  if(!SET.key)throw new Error('Chưa gắn khóa Gemini');
+  const prompt=RD_PROMPT(c);
+  const call=async(m,cfg)=>{const ac2=new AbortController(),to=setTimeout(()=>ac2.abort(),90000);
+    try{return await fetch(GBASE+'/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':SET.key},signal:ac2.signal,
+      body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:cfg?{responseModalities:['TEXT','IMAGE'],imageConfig:{aspectRatio:'1:1'}}:{responseModalities:['TEXT','IMAGE']}})})}
+    catch(e){if(e.name==='AbortError')return{ok:false,status:504,json:async()=>({error:{message:'timeout'}})};throw e}finally{clearTimeout(to)}};
+  const cands=SET.imgModel?[SET.imgModel]:(await listImgModels()).slice(0,3);let last=[0,''];
+  if(!cands.length)throw new Error('Khóa này không có mô hình Gemini vẽ ảnh nào. Dùng cách miễn phí qua app Gemini nhé.');
+  for(const m of cands){let cfg=true;
+    for(let a=0;a<3;a++){let r;try{r=await call(m,cfg)}catch(e){throw new Error(gErr(-1,''))}
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){const ps=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[],ip=ps.find(p=>p.inlineData||p.inline_data);
+        if(ip){const d=ip.inlineData||ip.inline_data;if(!SET.imgModel){SET.imgModel=m;saveSet()}return{image:d.data,mime:d.mimeType||d.mime_type||'image/png'}}
+        last=[0,'Gemini không trả về ảnh (có thể bị bộ lọc an toàn chặn). Thử lại nhé.'];break}
+      last=[r.status,(j.error&&j.error.message)||''];
+      if(r.status===400&&cfg&&/image_?config|aspect/i.test(last[1])){cfg=false;continue}
+      if((r.status===503||r.status===500)&&a<2){await wait(1200*(a+1));continue}
+      break}
+    if(last[0]===401||/API key/i.test(last[1])||last[0]===429&&!/limit: ?0/i.test(last[1]))break} // limit 0 = mô hình này không có lượt miễn phí: thử mô hình kế
+  if(!last[0]&&last[1])throw new Error(last[1]);
+  throw new Error(rdErr(last[0],last[1]))}
+const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Không mở được ảnh'));i.src=src});
+// Xoá nền trắng (loang từ mép ảnh), bỏ đốm lẻ như dấu sao Gemini ở góc, cắt sát, tối đa 512px.
+function cutWhite(im){
+  const S=Math.min(1,700/Math.max(im.width,im.height)),w=Math.max(8,Math.round(im.width*S)),h=Math.max(8,Math.round(im.height*S)),cv=mk(w,h),x=cv.getContext('2d');
+  x.drawImage(im,0,0,w,h);const id=x.getImageData(0,0,w,h),d=id.data,N=w*h;
+  // màu nền = trung bình viền ngoài (thường gần trắng)
+  let br=0,bgc=0,bb=0,n=0;for(let i=0;i<w;i++)for(const y of[0,h-1]){const k=(y*w+i)*4;br+=d[k];bgc+=d[k+1];bb+=d[k+2];n++}
+  for(let y=0;y<h;y++)for(const i of[0,w-1]){const k=(y*w+i)*4;br+=d[k];bgc+=d[k+1];bb+=d[k+2];n++}
+  br/=n;bgc/=n;bb/=n;
+  // khác nền bao nhiêu: lệch màu lớn nhất, cộng độ lệch sắc (nền xám trung tính, thân kem/màu thì ngả sắc)
+  const dist=new Float32Array(N),c0=br-bb;for(let i=0;i<N;i++){const k=i*4;dist[i]=Math.max(Math.abs(d[k]-br),Math.abs(d[k+1]-bgc),Math.abs(d[k+2]-bb),Math.abs(d[k]-d[k+2]-c0)*1.5)}
+  // loang từ mép: chỉ đi tiếp khi điểm kế bên vẫn giống nền VÀ đổi màu rất từ từ (nền chuyển màu mượt, mép nhân vật thì đổi đột ngột)
+  const T=18,STEP=3,bg=new Uint8Array(N),st=[];
+  const seed=i=>{if(!bg[i]&&dist[i]<=T){bg[i]=1;st.push(i)}};for(let i=0;i<w;i++){seed(i);seed(N-1-i)}for(let y=0;y<h;y++){seed(y*w);seed(y*w+w-1)}
+  const near=(i,j)=>{const a=i*4,b=j*4;return Math.abs(d[a]-d[b])<=STEP&&Math.abs(d[a+1]-d[b+1])<=STEP&&Math.abs(d[a+2]-d[b+2])<=STEP};
+  while(st.length){const i=st.pop(),xx=i%w;for(const j of[xx>0?i-1:-1,xx<w-1?i+1:-1,i>=w?i-w:-1,i<N-w?i+w:-1])if(j>=0&&!bg[j]&&dist[j]<=T&&near(i,j)){bg[j]=1;st.push(j)}}
+  // giữ các mảng lớn, bỏ đốm nhỏ
+  const lab=new Int32Array(N).fill(-1),sz=[];for(let i=0;i<N;i++){if(bg[i]||lab[i]>=0)continue;const L=sz.length;let c=0;st.push(i);lab[i]=L;
+    while(st.length){const j=st.pop();c++;const xx=j%w;for(const k of[xx>0?j-1:-1,xx<w-1?j+1:-1,j-w,j+w])if(k>=0&&k<N&&!bg[k]&&lab[k]<0){lab[k]=L;st.push(k)}}sz.push(c)}
+  const big=Math.max(0,...sz);if(big<N*.02)throw new Error('Không tìm thấy nhân vật trong ảnh');
+  if(big>N*.93)throw new Error('Ảnh không có nền trắng nên game không tách được. Nhờ Gemini vẽ lại với nền trắng nhé.');
+  let x0=w,x1=0,y0=h,y1=0;
+  for(let i=0;i<N;i++){const k=i*4;if(bg[i]||sz[lab[i]]<big*.12){d[k+3]=0;continue}
+    const xx=i%w,yy=(i/w)|0;x0=Math.min(x0,xx);x1=Math.max(x1,xx);y0=Math.min(y0,yy);y1=Math.max(y1,yy);
+    // mép mềm: điểm sát nền thì trong suốt một phần và khử viền trắng
+    const nb=(xx>0&&bg[i-1])||(xx<w-1&&bg[i+1])||(i>=w&&bg[i-w])||(i<N-w&&bg[i+w]);
+    if(nb){const a=clamp((dist[i]-T*.5)/(T*2),.25,1);for(let c=0;c<3;c++)d[k+c]=clamp(Math.round((d[k+c]-[br,bgc,bb][c]*(1-a))/a),0,255);d[k+3]=Math.round(a*255)}}
+  x.putImageData(id,0,0);const pad=4;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
+  const sc=Math.min(1,512/Math.max(x1-x0+1,y1-y0+1)),o=mk(Math.round((x1-x0+1)*sc),Math.round((y1-y0+1)*sc));o.getContext('2d').drawImage(cv,x0,y0,x1-x0+1,y1-y0+1,0,0,o.width,o.height);
+  let u=o.toDataURL('image/webp',.9);if(!/^data:image\/webp/.test(u))u=o.toDataURL('image/png');return u}
+function dropTex(c){const t=TEX.get(c.id);if(t){try{if(t.g)gl.deleteTexture(t.g);if(t.m){gl.deleteBuffer(t.m.vb);gl.deleteBuffer(t.m.ib);gl.deleteTexture(t.m.g)}}catch(e){}TEX.delete(c.id)}}
+function drawingOf(c){return c.art==='3d'&&c.imgAlt?c.imgAlt:c.img}
+function useArt(c,url){ // gắn ảnh Gemini vẽ làm hình sinh vật, giữ tranh gốc để đổi lại
+  if(c.art!=='3d')c.imgAlt=c.img;c.img=url;c.art='3d';c.flat=1;dropTex(c);
+  if(!saveCre()){toast('Bộ nhớ máy đầy, chưa lưu được hình mới',3500)}
+  if(BORN&&BORN.c===c&&SCR==='born')renderBorn();SND.pop&&SND.pop();
+  for(let i=0;i<24;i++)R.parts.push({x:rnd(0,W),y:rnd(-20,H*.35),vx:rnd(-30,30),vy:rnd(60,160),t:0,life:2.2,ch:pick(['✨','🎨','⭐'])})}
+function swapArt(c){if(!c.imgAlt)return;const a=c.img;c.img=c.imgAlt;c.imgAlt=a;c.art=c.art==='3d'?'ve':'3d';c.flat=c.art==='3d'?1:0;dropTex(c);saveCre();renderBorn()}
+async function runRedraw(c){if(c.rdBusy)return;c.rdBusy=true;$('rdSheet').hidden=true;renderBorn();toast('🎨 Gemini đang vẽ lại '+c.name+', chờ khoảng 10–30 giây…',4000);
+  try{const im=await loadImg(drawingOf(c));const s=Math.min(1,640/Math.max(im.width,im.height)),cv=mk(Math.round(im.width*s)+60,Math.round(im.height*s)+60),x=cv.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,30,30,cv.width-60,cv.height-60);
+    const r=await gemImage(c,cv.toDataURL('image/jpeg',.9).split(',')[1]);
+    const out=await loadImg('data:'+r.mime+';base64,'+r.image);useArt(c,cutWhite(out));toast('✨ '+c.name+' đã được Gemini vẽ lại!',3000)}
+  catch(e){toast('🎨 '+(e.message||'Lỗi kết nối Gemini'),5000)}
+  c.rdBusy=false;if(BORN&&BORN.c===c&&SCR==='born')renderBorn()}
+async function drawingFile(c){const im=await loadImg(drawingOf(c)),cv=mk(im.width+80,im.height+80),x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,40,40);
+  const b=await new Promise(ok=>cv.toBlob(ok,'image/png'));return new File([b],'tranh-'+(c.name||'sinh-vat').replace(/[^\p{L}\p{N}]+/gu,'-')+'.png',{type:'image/png'})}
+function openRedraw(){const c=BORN&&BORN.c;if(!c)return;const has=SET.key||SET.worker;
+  $('rdAutoNote').textContent=SET.worker?'Đang dùng Worker của bạn: mỗi lần vẽ tính vào khóa trong Worker.':has?'Mỗi lần vẽ khoảng 0,034 USD (gần 900 đồng) trên khóa của bạn. Khóa phải bật thanh toán, khóa miễn phí sẽ báo lỗi.':'Cần gắn khóa Gemini có bật thanh toán trong ⚙️ AI & cài đặt. Mỗi lần vẽ khoảng 0,034 USD (gần 900 đồng).';
+  $('rdAuto').disabled=!has;const P=$('rdPrev');P.innerHTML='';const a=new Image();a.src=drawingOf(c);P.append(a);if(c.art){const b=new Image();b.src=c.art==='3d'?c.img:c.imgAlt;P.append(b)}
+  $('rdSheet').hidden=false}
+$('redrawBtn').onclick=openRedraw;
+$('artBtn').onclick=()=>BORN&&swapArt(BORN.c);
+$('rdClose').onclick=()=>$('rdSheet').hidden=true;
+$('rdSheet').onclick=e=>{if(e.target.id==='rdSheet')$('rdSheet').hidden=true};
+$('rdAuto').onclick=()=>BORN&&runRedraw(BORN.c);
+$('rdCopy').onclick=async()=>{const t=RD_PROMPT(BORN&&BORN.c);try{await navigator.clipboard.writeText(t);toast('📋 Đã chép câu lệnh, dán vào Gemini nhé')}catch(e){prompt('Chép câu lệnh này:',t)}};
+$('rdSave').onclick=async()=>{const c=BORN&&BORN.c;if(!c)return;try{const f=await drawingFile(c);
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:RD_PROMPT(c)});return}catch(e){if(e.name==='AbortError')return}}
+    const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('💾 Đã lưu tranh vào máy')}
+  catch(e){toast('Không lưu được tranh: '+e.message,3500)}};
+$('rdPick').onclick=()=>$('rdFile').click();
+$('rdFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';const c=BORN&&BORN.c;if(!f||!c)return;
+  try{const u=URL.createObjectURL(f),im=await loadImg(u);URL.revokeObjectURL(u);useArt(c,cutWhite(im));$('rdSheet').hidden=true;toast('✨ Đã dùng hình Gemini vẽ cho '+c.name,3000)}
+  catch(err){toast('🎨 '+err.message,5000)}};
+
+/* ================= mô hình 3D cho Đêm Thạch Ma ================= */
+let modelEditor=null, modelRenderer;
+function renderModelPreview(editor){
+  const {model,angle}=editor;
+  if(model)modelRenderer.preview(model,angle*D2R);
+}
+function paintModelEditor(){
+  const {c,model,angle,dirty,saved,busy}=modelEditor;
+  $('modelTitle').textContent='Mô hình 3D · '+c.name;
+  $('modelCv').hidden=$('modelAngleRow').hidden=!model;
+  $('modelAngle').value=angle;
+  $('modelAngle').disabled=busy;
+  $('modelPick').disabled=$('modelClose').disabled=$('modelRemove').disabled=busy;
+  $('modelSave').disabled=busy;
+  $('modelSave').hidden=!model||!dirty;
+  $('modelPlay').hidden=!saved||dirty||busy;
+  $('modelPlay').href='../?thu-3d='+encodeURIComponent(c.id);
+  $('modelRemove').hidden=!saved;
+  renderModelPreview(modelEditor);
+}
+function showModelMessage(message){$('modelStatus').textContent=message}
+function getModelRenderer(){return modelRenderer??=MoHinh3D.renderer($('modelCv'))}
+async function openModelEditor(c){
+  const e=modelEditor={c,model:null,angle:0,blob:null,saved:false,dirty:false,busy:true};
+  $('modelSheet').hidden=false;showModelMessage('Đang đọc mô hình đã lưu…');paintModelEditor();
+  try{
+    const record=await KhoMoHinh.read(c.id);
+    if(record){
+      e.saved=true;e.blob=record.blob;e.angle=record.angle||0;
+      e.model=await getModelRenderer().load(e.blob);
+    }
+    showModelMessage(e.saved?'Đã lưu trên máy này.':'Chưa có mô hình. Chọn một tệp .glb để xem trước.');
+  }catch(err){showModelMessage(err.message||'Không đọc được mô hình trên máy này.')}
+  finally{e.busy=false;paintModelEditor();$('modelClose').focus()}
+}
+function closeModelEditor(){
+  if(modelEditor?.busy)return;
+  modelEditor?.model?.dispose();modelEditor=null;$('modelSheet').hidden=true;$('modelBtn').focus();
+}
+$('modelBtn').onclick=()=>openModelEditor(BORN.c);
+$('modelClose').onclick=closeModelEditor;
+$('modelSheet').onclick=e=>{if(e.target.id==='modelSheet')closeModelEditor()};
+$('modelSheet').addEventListener('keydown',e=>{if(e.key==='Escape')closeModelEditor()});
+$('modelPick').onclick=()=>$('modelFile').click();
+$('modelAngle').oninput=()=>{
+  modelEditor.angle=Number($('modelAngle').value);modelEditor.dirty=true;paintModelEditor();
+};
+$('modelFile').onchange=async event=>{
+  const file=event.target.files[0],e=modelEditor;event.target.value='';
+  if(!file||!e||e.busy)return;
+  e.busy=true;paintModelEditor();showModelMessage('Đang mở '+file.name+'…');
+  try{
+    const model=await getModelRenderer().load(file);
+    e.model?.dispose();e.model=model;e.blob=file;e.angle=0;e.dirty=true;
+    showModelMessage('Xoay cho sinh vật nhìn thẳng về phía bạn, rồi bấm Lưu mô hình.');
+  }catch(err){showModelMessage(err.message||'Không mở được tệp GLB.')}
+  finally{e.busy=false;paintModelEditor()}
+};
+$('modelSave').onclick=async()=>{
+  const e=modelEditor;if(e.busy||!e.blob)return;
+  e.busy=true;paintModelEditor();
+  try{
+    await KhoMoHinh.save(e.c.id,{blob:e.blob,angle:e.angle});
+    e.saved=true;e.dirty=false;showModelMessage('Đã lưu. Có thể thử sinh vật trong Đêm Thạch Ma.');
+  }catch(err){showModelMessage('Không lưu được mô hình. Hãy kiểm tra dung lượng hoặc thử trình duyệt khác.')}
+  finally{e.busy=false;paintModelEditor()}
+};
+$('modelRemove').onclick=async()=>{
+  const e=modelEditor;if(e.busy)return;
+  e.busy=true;paintModelEditor();
+  try{
+    await KhoMoHinh.remove(e.c.id);
+    e.model?.dispose();Object.assign(e,{model:null,blob:null,angle:0,saved:false,dirty:false});
+    showModelMessage('Đã gỡ mô hình. Đêm Thạch Ma sẽ dùng hình của sinh vật.');
+  }catch(err){showModelMessage('Không gỡ được mô hình trên máy này.')}
+  finally{e.busy=false;paintModelEditor()}
+};
+$('modelSample').onclick=async()=>{
+  const button=$('modelSample'),owner=CURP,id='mau-meo-com-'+owner;
+  button.disabled=true;let model;
+  try{
+    const previous=CRE.find(c=>c.id===id);
+    const record=previous&&await KhoMoHinh.read(id);
+    if(previous&&record){if(SCR==='home'&&CURP===owner){openBorn(previous,false);await openModelEditor(previous)}return}
+    const response=await fetch('../anh-mau/meo-com-3d.glb');
+    if(!response.ok)throw new Error('Chưa tải được mẫu Mèo Cốm.');
+    const blob=await response.blob(),renderer=getModelRenderer();
+    model=await renderer.load(blob);
+    if(!renderer.preview(model,.65))throw new Error('Phiên 3D đã gián đoạn. Hãy tải lại trang.');
+    const canvas=$('modelCv'),frame=mk(canvas.width,canvas.height),fx=frame.getContext('2d');
+    fx.drawImage(canvas,0,0);
+    const {data}=fx.getImageData(0,0,frame.width,frame.height);
+    let left=frame.width,right=-1,top=frame.height,bottom=-1;
+    for(let y=0;y<frame.height;y++)for(let x=0;x<frame.width;x++){
+      if(data[(y*frame.width+x)*4+3]<32)continue;
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    if(right<left)throw new Error('Chưa vẽ được mẫu Mèo Cốm trên máy này.');
+    const tex=mk(right-left+1,bottom-top+1);
+    tex.getContext('2d').drawImage(frame,left,top,tex.width,tex.height,0,0,tex.width,tex.height);
+    await KhoMoHinh.save(id,{blob,angle:0});
+    const c=previous||{id,owner,name:'Mèo Cốm',img:tex.toDataURL('image/webp',.9),flat:1,
+      sp:'cat',vi:'mèo',mv:'w',size:'v',face:1,created:Date.now(),wins:0,losses:0};
+    if(!previous){
+      persona(c);ensureEl(c,tex);CRE.unshift(c);
+      if(!saveCre()||!CRE.includes(c)){
+        CRE=CRE.filter(x=>x!==c);await KhoMoHinh.remove(id);
+        throw new Error('Bộ nhớ đầy, chưa lưu được mẫu Mèo Cốm.');
+      }
+    }
+    if(SCR==='home'&&CURP===owner){openBorn(c,false);await openModelEditor(c)}
+  }catch(err){toast(err.message||'Không mở được mẫu 3D.',3500)}
+  finally{model?.dispose();button.disabled=false}
+};
 
 /* ================= phòng ================= */
 const R={live:[],food:[],parts:[],feed:false,snap:false,lastTap:0};
@@ -1447,7 +1724,7 @@ $('tabMine').onclick=()=>{GALALL=false;renderHome()};$('tabAll').onclick=()=>{GA
 const BEATS={f:'t',t:'w',w:'h',h:'s',s:'f'};
 const SIDECOL=['#7ee0c3','#ffb547'];
 let BT=null,AR={mode:'',mine:null,peer:null,conn:null};
-const lite=c=>({evo:c.evo||0,id:c.id,name:c.name,img:c.img,el:c.el||'tho',mv:c.mv,mv2:c.mv2||null,size:c.size,face:c.face||1,stats:c.stats,lines:(c.lines||[]).slice(0,8),vi:c.vi,owner:c.owner,spc:spcOf(c)});
+const lite=c=>({evo:c.evo||0,id:c.id,name:c.name,img:c.img,flat:c.flat?1:0,el:c.el||'tho',mv:c.mv,mv2:c.mv2||null,size:c.size,face:c.face||1,stats:c.stats,lines:(c.lines||[]).slice(0,8),vi:c.vi,owner:c.owner,spc:spcOf(c)});
 function fighter(c,who){const st=c.stats;const max=30+st.sucManh*4+(c.size==='t'?10:c.size==='n'?-5:0);c.spc=spcOf(c);return{c,who,hp:max,max,guard:false,soft:false,sp:1,shield:false,stun:false,burn:0,chill:0}}
 function advOf(a,b){return elMult(a.c.el,b.c.el)}
 function resolve(B,side,k){const me=B.f[side],op=B.f[1-side],S2=me.c.stats,r=Math.random,tm=elTrait(me.c),to=elTrait(op.c);
@@ -1868,9 +2145,9 @@ $('bAgain').onclick=()=>{if(!BT)return;if(BT.mode==='net'){if(BT.my===0)onNet({t
 $('bQuit').onclick=()=>{if(BT)BT.live=false;BT=null;netStop();show('arena')};
 
 /* ================= cài đặt ================= */
-$('goSet').onclick=()=>{$('keyIn').value=SET.key;$('workerIn').value=SET.worker;$('modelIn').value=SET.model;$('sndIn').checked=SET.sound;$('voiceIn').checked=SET.voice;$('d3In').checked=SET.d3!==false;$('setMsg').textContent='';show('set')};
+$('goSet').onclick=()=>{$('keyIn').value=SET.key;$('workerIn').value=SET.worker;$('modelIn').value=SET.model;$('imgModelIn').value=SET.imgModel||'';$('sndIn').checked=SET.sound;$('voiceIn').checked=SET.voice;$('d3In').checked=SET.d3!==false;$('setMsg').textContent='';show('set')};
 $('setBack').onclick=()=>{saveFields();show('home')};
-function saveFields(){SET.key=$('keyIn').value.trim();SET.worker=$('workerIn').value.trim();SET.model=$('modelIn').value.trim();MODELS=null;SET.sound=$('sndIn').checked;SET.voice=$('voiceIn').checked;SET.d3=$('d3In').checked;saveSet()}
+function saveFields(){SET.key=$('keyIn').value.trim();SET.worker=$('workerIn').value.trim();SET.model=$('modelIn').value.trim();SET.imgModel=$('imgModelIn').value.trim();MODELS=null;IMODELS=null;SET.sound=$('sndIn').checked;SET.voice=$('voiceIn').checked;SET.d3=$('d3In').checked;saveSet()}
 $('setTest').onclick=async()=>{saveFields();const m=$('setMsg');if(!SET.key&&!SET.worker){m.textContent='Đã lưu. Chưa gắn Gemini, game vẫn chạy bằng AI trên máy.';return}
   m.innerHTML='<span class="spin">✨</span> Đang thử…';
   const c=mk(140,140),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,140,140);x.lineWidth=5;x.beginPath();x.ellipse(65,70,40,24,0,0,7);x.moveTo(105,70);x.lineTo(130,50);x.lineTo(130,90);x.closePath();x.stroke();
